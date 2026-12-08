@@ -26,6 +26,7 @@ const paths = {
   callback: '/auth/callback',
 
   404: `/404`,
+  403: `/403`,
 };
 
 export default paths;

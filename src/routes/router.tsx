@@ -5,6 +5,7 @@ import RequireAuth from 'auth/RequireAuth';
 import AuthLayout from 'layouts/auth-layout';
 import MainLayout from 'layouts/main-layout';
 import Page404 from 'pages/errors/Page404';
+import PageForbidden from 'pages/errors/PageForbidden';
 import PageLoader from 'components/loading/PageLoader';
 import paths from './paths';
 
@@ -132,6 +133,10 @@ export const routes: RouteObject[] = [
       {
         path: paths['404'],
         element: <Page404 />,
+      },
+      {
+        path: paths['403'],
+        element: <PageForbidden />,
       },
       {
         path: '*',

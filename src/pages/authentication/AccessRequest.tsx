@@ -1,8 +1,54 @@
-import { Link, Stack, Typography } from '@mui/material';
+import { type FormEvent, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Alert, Button, Link, Stack, TextField, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import paths from 'routes/paths';
+import { ApiError } from 'services/http';
+import { submitAccessRequest } from 'services/identity/client';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const BLOCKED_REASONS: Record<string, string> = {
+  pending: 'votre compte est en attente de validation',
+  rejected: 'votre demande d\u2019accès a été refusée',
+  suspended: 'votre compte est suspendu',
+  disabled: 'votre compte est désactivé',
+  provisioning_failed: 'la création de votre compte a échoué',
+};
+
+type SubmitState = 'idle' | 'loading' | 'success' | 'error';
 
 const AccessRequest = () => {
+  const [searchParams] = useSearchParams();
+  const reason = searchParams.get('reason') ?? '';
+
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [submitState, setSubmitState] = useState<SubmitState>('idle');
+  const [correlationId, setCorrelationId] = useState<string>();
+
+  const blockedReason = BLOCKED_REASONS[reason];
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+
+    if (!EMAIL_PATTERN.test(email)) {
+      setEmailError('Adresse e-mail invalide.');
+      return;
+    }
+    setEmailError('');
+    setSubmitState('loading');
+
+    try {
+      await submitAccessRequest({ email, message: message || undefined });
+      setSubmitState('success');
+    } catch (error) {
+      setCorrelationId(error instanceof ApiError ? error.correlationId : undefined);
+      setSubmitState('error');
+    }
+  };
+
   return (
     <Stack
       direction="column"
@@ -15,6 +61,9 @@ const AccessRequest = () => {
     >
       <Grid
         container
+        component="form"
+        onSubmit={handleSubmit}
+        noValidate
         sx={{
           maxWidth: '35rem',
           rowGap: 3,
@@ -25,12 +74,72 @@ const AccessRequest = () => {
           <Stack spacing={1}>
             <Typography variant="h4">Demande d&apos;accès</Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              L&apos;accès à ASPEN se fait sur invitation. Si vous pensez qu&apos;il s&apos;agit
-              d&apos;une erreur, contactez votre administrateur ou le support interne pour soumettre
-              une demande d&apos;accès.
+              L&apos;accès à ASPEN se fait sur invitation. Remplissez ce formulaire pour demander un
+              accès — un administrateur examinera votre demande.
             </Typography>
           </Stack>
         </Grid>
+
+        {blockedReason ? (
+          <Grid size={12}>
+            <Alert severity="warning">
+              {`Pour information : ${blockedReason}. Vous pouvez soumettre une nouvelle demande ci-dessous.`}
+            </Alert>
+          </Grid>
+        ) : null}
+
+        {submitState === 'success' ? (
+          <Grid size={12}>
+            <Alert severity="success">
+              Votre demande a été envoyée. Vous serez notifié dès qu&apos;un administrateur
+              l&apos;aura traitée.
+            </Alert>
+          </Grid>
+        ) : null}
+
+        {submitState === 'error' ? (
+          <Grid size={12}>
+            <Alert severity="error">
+              {"Impossible d'envoyer la demande pour le moment."}
+              {correlationId ? ` (Référence : ${correlationId})` : ''}
+            </Alert>
+          </Grid>
+        ) : null}
+
+        {submitState !== 'success' ? (
+          <>
+            <Grid size={12}>
+              <TextField
+                label="Adresse e-mail"
+                type="email"
+                required
+                fullWidth
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                error={Boolean(emailError)}
+                helperText={emailError}
+                disabled={submitState === 'loading'}
+              />
+            </Grid>
+            <Grid size={12}>
+              <TextField
+                label="Message (optionnel)"
+                multiline
+                minRows={3}
+                fullWidth
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                disabled={submitState === 'loading'}
+              />
+            </Grid>
+            <Grid size={12}>
+              <Button type="submit" variant="contained" disabled={submitState === 'loading'}>
+                {submitState === 'loading' ? 'Envoi…' : "Demander l'accès"}
+              </Button>
+            </Grid>
+          </>
+        ) : null}
+
         <Grid size={12}>
           <Typography variant="subtitle2" sx={{ color: 'text.secondary' }}>
             <Link href={paths.login}>Retour à la connexion</Link>

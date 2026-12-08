@@ -37,6 +37,7 @@ const renderGuard = () =>
 
 describe('RequireAuth', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     authState.status = 'loading';
     authState.accountStatus = 'unknown';
   });
@@ -53,17 +54,29 @@ describe('RequireAuth', () => {
     expect(screen.getByText('Page login')).toBeInTheDocument();
   });
 
-  it('redirige vers /access-request si compte suspendu', () => {
-    authState.status = 'authenticated';
-    authState.accountStatus = 'suspended';
+  it('mémorise la page demandée pour le retour post-callback', () => {
+    authState.status = 'unauthenticated';
     renderGuard();
-    expect(screen.getByText('Page access-request')).toBeInTheDocument();
+    expect(sessionStorage.getItem('aspen.auth.returnTo')).toBe('/app');
   });
 
-  it('affiche le contenu si authentifié et compte actif', () => {
-    authState.status = 'authenticated';
-    authState.accountStatus = 'active';
-    renderGuard();
-    expect(screen.getByText('Contenu protégé')).toBeInTheDocument();
-  });
+  it.each(['pending', 'rejected', 'suspended', 'disabled', 'provisioning_failed'] as const)(
+    'redirige vers /access-request si compte %s',
+    (status) => {
+      authState.status = 'authenticated';
+      authState.accountStatus = status;
+      renderGuard();
+      expect(screen.getByText('Page access-request')).toBeInTheDocument();
+    },
+  );
+
+  it.each(['approved', 'active', 'unknown'] as const)(
+    'affiche le contenu si compte %s',
+    (status) => {
+      authState.status = 'authenticated';
+      authState.accountStatus = status;
+      renderGuard();
+      expect(screen.getByText('Contenu protégé')).toBeInTheDocument();
+    },
+  );
 });

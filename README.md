@@ -1,54 +1,91 @@
-# Aurora Free React Material UI Admin Template
+# ASPEN — Frontend
 
-[![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/themewagon/aurora-free/blob/main/LICENSE.md)
-[![price](https://img.shields.io/badge/price-FREE-0098f7.svg)](https://github.com/themewagon/aurora-free/blob/main/LICENSE.md)
-[![GitHub package version](https://img.shields.io/github/package-json/v/themewagon/aurora-free)](https://github.com/themewagon/aurora-free/)
-[![Download ZIP](https://img.shields.io/badge/Download-ZIP-blue?style=flat-square&logo=github)](https://themewagon.com/themes/aurora-free/)
+Application frontend React de la plateforme ASPEN (gestion et simulation de projets), adaptée du template [Aurora Free](https://github.com/themewagon/aurora-free) (MIT). Authentification **OIDC via Keycloak** (Authorization Code + PKCE S256), client HTTP `fetch` typé, microservices Identity / Security / Project Management.
 
-Aurora is a free Material UI dashboard template crafted with React and Vite.
-It focuses on delivering a clean, modern, and intuitive user experience with well-structured pages and flexible components.
-Aurora comes fully responsive out of the box, ensuring a seamless experience on any device — from large desktop screens to mobile layouts.
+## Pile
 
-✨ Support us! If you enjoy using Aurora, don’t forget to click the ⭐ at the top of the repo!
+React 19 · TypeScript (strict) · Vite 7 · React Router 7 · MUI 7 + Emotion · keycloak-js 26 · Vitest + Testing Library · Playwright.
 
-![preview](public/assets/images/aurora-free-preview.webp)
+**Prérequis** : Node.js ≥ 20.19 ou ≥ 22.12 (Vite 7), npm, Docker (pour Keycloak local).
 
-## Pages
+## Démarrage rapide
 
-- [Dashboard](https://themewagon.github.io/aurora-free/)
-- [Users](https://themewagon.github.io/aurora-free/users)
-- [Account](https://themewagon.github.io/aurora-free/account)
-- [Starter](https://themewagon.github.io/aurora-free/starter)
-- [Error 404](https://themewagon.github.io/aurora-free/404)
-- [Login](https://themewagon.github.io/aurora-free/auth/login)
-- [Sign up](https://themewagon.github.io/aurora-free/auth/sign-up)
+```bash
+npm ci
+cp .env.example .env   # adapter si besoin — voir ci-dessous
+npm run dev            # http://localhost:5005
+```
 
-## Quick start
+### Environnement local complet (Keycloak)
 
-- Clone the repo: `git clone https://github.com/themewagon/aurora-free.git`
-- Recommended: `Node.js v20.x`
-- **Install:** `npm i` or `pnpm i`
-- **Start:** `npm run dev` or `pnpm dev`
-- **Build:** `npm run build` or `pnpm build`
-- Open browser: `http://localhost:5005`
+```bash
+docker compose up -d keycloak
+```
 
-## Upgrade to PRO Version
+Le realm `aspen` est importé automatiquement depuis `keycloak/aspen-realm.json` (H2 embarqué — **volatil**, réimporté à chaque démarrage).
 
-| Aurora Free                  | [Aurora Pro](https://mui.com/store/items/aurora/)                                                                                                                                       |
-| :--------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **7** Pages.                 | **100+** Pages.                                                                                                                                                                         |
-| **Partial** theme customize. | **Fully** theme customize.                                                                                                                                                              |
-| -                            | **Next.js** version.                                                                                                                                                                    |
-| -                            | **TypeScript** version (Standard Plus and Extended license).                                                                                                                            |
-| -                            | Design **Figma** file (Standard Plus and Extended license).                                                                                                                             |
-| -                            | Authentication with **JWT**, **Auth0**, and **Firebase**.                                                                                                                               |
-| -                            | Light/dark mode, custom theme preset, multiple layouts to choose from, right-to-left, form validation... [+more components](https://aurora.themewagon.com/component-docs/autocomplete). |
-| -                            | 1 year of free updates / 6 months of technical support.                                                                                                                                 |
+Comptes de test :
 
-## License
+| Utilisateur | Mot de passe | Rôles          |
+| ----------- | ------------ | -------------- |
+| `demo`      | `Demo1234!`  | `user`         |
+| `admin`     | `Admin1234!` | `admin`,`user` |
 
-Distributed under the [MIT](https://github.com/themewagon/aurora-free/blob/main/LICENSE.md) license.
+Console admin Keycloak : `http://localhost:8080/admin` — `admin` / `admin`.
 
-## Support
+### Variables d'environnement (`.env`)
 
-Email: support@themewagon.com
+| Variable                                                                                  | Rôle                                                                                               |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `VITE_OIDC_ISSUER_URL`                                                                    | URL du realm, ex. `http://localhost:8080/realms/aspen`                                             |
+| `VITE_OIDC_CLIENT_ID`                                                                     | Client public `aspen-frontend`                                                                     |
+| `VITE_OIDC_REDIRECT_URI`                                                                  | Callback OIDC (défaut `<origin>/auth/callback`)                                                    |
+| `VITE_OIDC_POST_LOGOUT_REDIRECT_URI`                                                      | Redirection post-logout (défaut `<origin>/login`)                                                  |
+| `VITE_OIDC_REALM`                                                                         | Nom du realm si l'issuer n'est pas standard                                                        |
+| `VITE_DISABLE_AUTH=true`                                                                  | **Dev uniquement** — coupe OIDC pour parcourir l'UI sans Keycloak. Jamais en production.           |
+| `VITE_IDENTITY_API_BASE_URL` / `VITE_SECURITY_API_BASE_URL` / `VITE_PROJECT_API_BASE_URL` | Base URLs des microservices (stub « contrat à confirmer » tant que les OpenAPI ne sont pas livrés) |
+
+## Commandes
+
+```bash
+npm run lint        # eslint --max-warnings 0
+npm run typecheck   # tsc --noEmit (strict)
+npm test            # vitest run (unitaire)
+npm run test:e2e    # playwright test (E2E)
+npm run build       # build de production
+npm run pretty      # prettier --write .
+```
+
+### Tests E2E OIDC
+
+`e2e/oidc.spec.ts` exécute le parcours réel login `demo` → callback → `/app` → logout contre le realm local. Il est **auto-skippé** si Keycloak ne répond pas (CI sans Keycloak). Identifiants surchargeables via `E2E_KC_USER` / `E2E_KC_PASS`.
+
+```bash
+docker compose up -d keycloak
+npm run test:e2e
+```
+
+## Structure
+
+```
+src/
+  auth/            # config Keycloak, RequireAuth, statut compte
+  providers/       # AuthProvider (session OIDC, tokens en mémoire)
+  services/http/   # client fetch typé (Bearer, corrélation, timeouts, erreurs)
+  services/{identity,security,project-management}/  # clients par microservice (stubs contrat)
+  features/        # écrans métier par domaine (en cours de livraison)
+  routes/          # paths, sitemap, router (public /app/* gardé par RequireAuth)
+  lib/auth-return-to.ts  # retour post-login + drapeau session expirée (sessionStorage)
+keycloak/          # realm aspen (import Docker)
+e2e/               # smoke + OIDC Playwright
+docs/_index/       # index exigences / traçabilité / questions ouvertes
+```
+
+## Règles clés
+
+- Tokens **uniquement en mémoire** — jamais `localStorage`/`sessionStorage` (garde-fou `no-storage.test.ts`).
+- Aucun secret dans le bundle ; les `VITE_*` sont publiques.
+- Guards = UX seulement ; le backend reste l'autorité (SEC-01/02).
+- Endpoints non confirmés = stubs typés « contrat à confirmer » — ne jamais inventer un contrat.
+
+Voir `AGENTS.md` pour le protocole de travail complet et `docs/_index/TRACEABILITY.md` pour le suivi des exigences.

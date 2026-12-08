@@ -1,17 +1,20 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
+import { consumeAuthReturnTo, consumeSessionExpired } from 'lib/auth-return-to';
 import { useAuth } from 'providers/AuthProvider';
 import paths from 'routes/paths';
 
 const LoginForm = () => {
   const navigate = useNavigate();
   const { status, login } = useAuth();
+  // Drapeau « session expirée » posé par le handler 401 du client HTTP (usage unique).
+  const [sessionExpired] = useState(() => consumeSessionExpired());
 
   useEffect(() => {
     if (status === 'authenticated') {
-      navigate(paths.app, { replace: true });
+      navigate(consumeAuthReturnTo() ?? paths.app, { replace: true });
     }
   }, [status, navigate]);
 
@@ -47,6 +50,12 @@ const LoginForm = () => {
             </Typography>
           </Stack>
         </Grid>
+
+        {sessionExpired && (
+          <Grid size={12}>
+            <Alert severity="info">Votre session a expiré. Reconnectez-vous pour continuer.</Alert>
+          </Grid>
+        )}
 
         {unconfigured && (
           <Grid size={12}>

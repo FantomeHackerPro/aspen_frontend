@@ -12,6 +12,7 @@ import { type AccountStatus, fetchAccountStatus } from 'auth/account';
 import { keycloak, oidcEnabled, oidcPostLogoutRedirectUri, oidcRedirectUri } from 'auth/keycloak';
 import type { AuthStatus } from 'auth/types';
 import type { KeycloakTokenParsed } from 'keycloak-js';
+import { clearAuthReturnTo, markSessionExpired } from 'lib/auth-return-to';
 import { setAccessTokenProvider, setUnauthorizedHandler } from 'services/http';
 
 export type { AuthStatus } from 'auth/types';
@@ -97,6 +98,7 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
     setUser(null);
     setAccountStatus('unknown');
     setStatus('unauthenticated');
+    clearAuthReturnTo();
     void keycloak?.logout({ redirectUri: oidcPostLogoutRedirectUri() });
   }, []);
 
@@ -116,6 +118,7 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
   useEffect(() => {
     setAccessTokenProvider(getAccessToken);
     setUnauthorizedHandler(() => {
+      markSessionExpired();
       void keycloak?.login({ redirectUri: oidcRedirectUri() });
     });
   }, [getAccessToken]);
