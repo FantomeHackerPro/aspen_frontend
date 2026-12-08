@@ -2,7 +2,7 @@
 
 ## Contexte
 
-ASPEN est une plateforme web de gestion et simulation de projets. Ce dépôt (`aspen-frontend`) contient **l'unique application frontend React** de la plateforme, construite par adaptation incrémentale du template **Aurora Free React MUI v1.0.0** (MIT, ThemeWagon). Elle consomme trois microservices backend indépendants : **Identity Service**, **Security Service** et **Project Management Service**, plus **Keycloak** (realm `aspen`) pour l'authentification OIDC. Il n'existe pas de frontend par microservice et aucun accès direct aux bases de données. Sources de vérité : `docs/PRD_ASPEN_Integration_Template_Aurora_Frontend_v1_0.md` et les deux guides dans `docs/`.
+ASPEN est une plateforme web de gestion et simulation de projets. Ce dépôt (`aspen-frontend`) contient **l'unique application frontend React** de la plateforme, construite par adaptation incrémentale du template **Aurora Free React MUI v1.0.0** (MIT, ThemeWagon). Elle consomme trois microservices backend indépendants : **Identity Service**, **Security Service** et **Project Management Service**, plus **Keycloak** (realm `aspen`) pour l'authentification OIDC. Il n'existe pas de frontend par microservice et aucun accès direct aux bases de données. Sources de vérité : `docs/PRD_ASPEN_Integration_Template_Aurora_Frontend_v1_0.md` (frontend) et `docs/PRD_ASPEN_Integration_Keycloak_v1_0.md` (Keycloak/backend), plus les deux guides dans `docs/`.
 
 ## Pile technique
 
@@ -20,6 +20,11 @@ npm run preview     # vite preview
 npm run pretty      # prettier --write .
 npm test            # vitest run (unitaire)
 npm run test:e2e    # playwright test (E2E)
+
+# Environnement local complet : Keycloak realm « aspen » (docker-compose, :8080)
+docker compose up -d keycloak   # realm importé depuis keycloak/aspen-realm.json
+# Comptes démo : demo / Demo1234! · admin / Admin1234! · console : admin / admin
+# .env : VITE_OIDC_* pointe vers ce realm ; VITE_DISABLE_AUTH=true coupe OIDC (dev UI)
 ```
 
 ## Règles non négociables
@@ -50,13 +55,14 @@ npm run test:e2e    # playwright test (E2E)
 Pour chaque tâche :
 
 1. Lire `docs/index/00-INDEX.md`, puis `modules.md` pour le module visé.
-2. Lire uniquement les exigences AUR, règles BP/SEC et sections sources concernées ; ne pas relire les documents entiers.
-3. Annoncer un plan court : fichiers touchés, exigences couvertes (IDs), règles applicables (IDs).
-4. Implémenter par petits incréments (une PR logique, moins de 400 lignes si possible).
-5. Écrire les tests avec le code, pas après.
-6. Lancer lint, typecheck, tests et build ; corriger avant de conclure.
-7. Mettre à jour le statut dans `docs/index/requirements.md` et lister les écarts ou hypothèses restants.
-8. Ne jamais inventer un endpoint, un claim ou un contrat d'API : s'il manque, le signaler et passer par un type + client stub clairement marqué « contrat à confirmer ».
+2. Lire uniquement les exigences AUR/KC, règles BP/SEC et sections sources concernées ; ne pas relire les documents entiers.
+3. **Vérifier que les points ouverts bloquants du module sont arbitrés** (`decisions-and-conflicts.md` §b/§b2) ; sinon, interroger avant de coder.
+4. Annoncer un plan court : fichiers touchés, exigences couvertes (IDs), règles applicables (IDs).
+5. Implémenter par petits incréments (une PR logique, moins de 400 lignes si possible).
+6. Écrire les tests avec le code, pas après (scénarios AT-KC concernés compris).
+7. Lancer lint, typecheck, tests et build ; corriger avant de conclure.
+8. Mettre à jour le statut dans `docs/index/requirements.md` et lister les écarts ou hypothèses restants.
+9. Ne jamais inventer un endpoint, un claim, un statut ou un contrat d'API : s'il manque, le signaler et passer par un type + client stub clairement marqué « contrat à confirmer ».
 
 ## Index et documentation
 
@@ -65,9 +71,10 @@ Pour chaque tâche :
 - `docs/index/rules-dev.md` — règles BP-xx (bonnes pratiques).
 - `docs/index/rules-security.md` — règles SEC-xx (sécurité).
 - `docs/index/modules.md` — modules, routes, dépendances, ordre d'implémentation.
-- `docs/index/decisions-and-conflicts.md` — conflits tranchés, questions ouvertes (Q-01 à Q-11), dépendances manquantes.
+- `docs/index/decisions-and-conflicts.md` — conflits tranchés, questions ouvertes (Q-01 à Q-11 PRD-A ; OPEN-01 à OPEN-12 PRD-KC), dépendances manquantes.
+- `docs/index/proposed-backend-conventions.md` — conventions backend Spring Boot proposées, **À VALIDER** avant application.
 - `docs/index/aurora-inventory.md` — inventaire classé du code Aurora (RÉUTILISER/ADAPTER/REMPLACER/RETIRER).
-- `docs/PROMPT.md` — mission et protocole de référence.
+- `docs/PROMPT.md`, `docs/PROMPT_KEYKCLOACK.md` — missions et protocoles de référence.
 
 ## Structure clé (post-phases 1-5)
 
@@ -77,3 +84,4 @@ Pour chaque tâche :
 - `src/features/<domaine>/index.tsx` — pages métier (squelettes `ModulePlaceholder`)
 - `src/routes/` — `paths.ts`, `sitemap.ts` (groupes Général/Travail/Administration + démo dev), `router.tsx` (public `/login`, `/access-request`, `/auth/callback` ; protégé `/app/*` ; démo derrière `import.meta.env.DEV`)
 - `src/components/common/ModulePlaceholder.tsx` — état vide « module en cours de livraison »
+- `keycloak/aspen-realm.json` + `docker-compose.yml` — realm `aspen` local (client public PKCE, comptes démo) ; **H2 volatile, pas de Postgres** (KC-INFRA à durcir)

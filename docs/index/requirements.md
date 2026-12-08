@@ -1,8 +1,12 @@
-# Exigences ASPEN (issues du PRD §10 et §11)
+# Exigences ASPEN
 
-Une ligne par exigence. Références : `PRD §x` = `docs/PRD_ASPEN_Integration_Template_Aurora_Frontend_v1_0.md`, `BP-xx` = `rules-dev.md`, `SEC-xx` = `rules-security.md`. Mettre à jour la colonne **Statut** à chaque tâche.
+Références : `PRD-A` = `docs/PRD_ASPEN_Integration_Template_Aurora_Frontend_v1_0.md`, `PRD-KC` = `docs/PRD_ASPEN_Integration_Keycloak_v1_0.md`, `BP-xx` = `rules-dev.md`, `SEC-xx` = `rules-security.md`. Mettre à jour la colonne **Statut** à chaque tâche.
 
-Statuts : `à faire` / `en cours` / `fait`. Phases : PRD §15 (1 audit/bootstrap → 6 qualité/livraison).
+Statuts : `à faire` / `en cours` / `fait` / `hors dépôt` (module indexé mais implémenté dans un autre dépôt — backend Spring Boot, serveur Keycloak).
+
+> La table AUR conserve la colonne **Phase** (phasage PRD-A §15) ; les tables KC utilisent **Couche** (frontend / backend / infra / keycloak) conformément au prompt Keycloak. Les règles BP/SEC ne s'appliquent qu'au frontend.
+
+## AUR — Exigences frontend (PRD-A §10/§11)
 
 | ID | Résumé | Priorité | Critère d'acceptation | Module(s) | Phase | Statut | Règles BP/SEC applicables |
 |---|---|---|---|---|---|---|---|
@@ -41,6 +45,81 @@ Statuts : `à faire` / `en cours` / `fait`. Phases : PRD §15 (1 audit/bootstrap
 | AUR-NFR-008 | Environnements local, test/staging, production configurables | Must | URLs et paramètres non codés en dur | app/core | 4 | à faire | SEC-37, SEC-39 ; BP-64 |
 | AUR-NFR-009 | Compatible avec les navigateurs modernes ciblés | Must | Matrice de navigateurs et tests confirmés | transverses | 6 | à faire | BP-51, BP-32 |
 | AUR-NFR-010 | Accessibilité et responsive vérifiés sur parcours essentiels | Must | Checklist de validation documentée | transverses | 2, 6 | à faire | BP-41 à BP-46, BP-47 ; PRD §5.3 |
+
+## KC-F — Exigences fonctionnelles Keycloak (PRD-KC §7)
+
+| ID | Résumé | Priorité | Critère d'acceptation | Module(s) | Couche | Statut | Règles BP/SEC applicables | Doublon/recoupement |
+|---|---|---|---|---|---|---|---|---|
+| KC-F-001 | Realm `aspen` isolant utilisateurs/clients/IdP | Must | Realm dédié opérationnel | KC-REALM | keycloak | en cours (realm JSON + import local `keycloak/aspen-realm.json`, compose ; à durcir : Postgres, secrets, thème) | — | AUR-011 (préreq OIDC) |
+| KC-F-002 | Client OIDC public `aspen-frontend` sans secret | Must | Client public configuré, PKCE | KC-REALM | keycloak | fait en local (client `aspen-frontend` dans realm JSON) | SEC-16/17 | AUR-011 |
+| KC-F-003 | Authorization Code Flow + PKCE S256 | Must | Flux OIDC standard avec PKCE | authentication (front), KC-REALM | frontend + keycloak | en cours (`keycloak-js` S256 en place ; à valider E2E contre realm local) | SEC-16, SEC-42 | AUR-011, KC-S-001 |
+| KC-F-004 | Pages Keycloak au thème ASPEN sans perdre protections natives | Must | Login/thème KC personnalisés | KC-REALM | keycloak | à faire | — | AUR-005 (cohérence marque) |
+| KC-F-005 | JWT signés avec claims nécessaires aux API | Must | Tokens émis par realm `aspen` | KC-REALM | keycloak | en cours (audience mapper `aspen-api` dans realm JSON ; contrat claims §9 à valider — OPEN-04) | — | KC-F-006/007 |
+| KC-F-006 | JWKS exposé via métadonnées OIDC | Must | `/.well-known/openid-configuration` + JWKS joignables | KC-REALM, KC-RESOURCE-SERVER | keycloak + backend | fait côté KC local (discovery 200 vérifié) ; consommation backend hors dépôt | — | KC-F-007 |
+| KC-F-007 | Validation locale JWT (signature, issuer, audience, exp) par chaque API | Must | 3 services valident sans appel KC par requête | KC-RESOURCE-SERVER | backend | hors dépôt | — | KC-NF-002, KC-S-004 |
+| KC-F-008 | Frontend récupère profil + statut via Identity Service | Must | Profil/statut ASPEN après login | identity/profile, authentication | frontend | partiel (stub `fetchAccountStatus` ; contrat ID absent Q-04) | BP-23/24/29 | AUR-012, AUR-015 |
+| KC-F-009 | Compte ASPEN non actif bloqué des fonctions protégées | Must | Blocage effectif même si KC authentifie | KC-ACCOUNT-STATUS (autorité), RequireAuth (UX) | backend + frontend | partiel (garde frontend en place ; blocage backend hors dépôt — OPEN-07) | SEC-02 | AUR-012 |
+| KC-F-010 | Identity Service administre Keycloak via Admin REST API | Must | Opérations autorisées via client technique | KC-IDENTITY-ADMIN | backend | hors dépôt | — | KC-F-011 |
+| KC-F-011 | Client technique en Client Credentials, privilèges minimaux | Must | Secrets injectés, droits limités | KC-IDENTITY-ADMIN, KC-REALM | backend + keycloak | hors dépôt (client `aspen-api` bearer-only créé dans realm JSON, non utilisé) | — | KC-S-006 |
+| KC-F-012 | Google IdP via Identity Brokering OIDC dans Keycloak | Must | Connexion Google → tokens realm ASPEN | KC-REALM | keycloak | à faire (IdP non configuré ; projet OAuth Google requis) | — | AUR-013 |
+| KC-F-013 | Liaison Google sécurisée, pas sur simple égalité d'e-mail | Must | Procédure explicite et traçable | KC-ACCESS-REQUEST, KC-IDENTITY-ADMIN | backend | hors dépôt | — | AT-KC-007 |
+| KC-F-014 | Demande d'accès pour nouveaux utilisateurs Google (approbation + provisioning) | Must | Aucun accès actif avant approbation | KC-ACCESS-REQUEST | backend + frontend (`/access-request`) | partiel (page frontend informative ; workflow backend hors dépôt) | — | AUR-014, AT-KC-008 |
+| KC-F-015 | Logout OIDC + nettoyage état local frontend | Must | Session KC terminée, état purgé | authentication | frontend | en cours (`logout()` branché ; post-logout URI à valider E2E) | SEC-21 | AUR-010 (inclus) |
+| KC-F-016 | Événements sessions/audit collectables, sécurisés, dédupliqués | Should | Collecte + dédup fonctionnelles | KC-EVENTS-AUDIT | backend/infra | hors dépôt | — | KC-NF-005 |
+| KC-F-017 | Réconciliation Identity↔Keycloak sans devenir source des sessions | Should | Réconciliation idempotente | KC-IDENTITY-ADMIN | backend | hors dépôt | — | KC-F-016 |
+| KC-F-018 | Architecture compatible MFA ultérieure | Should | MFA activable sans refonte | KC-REALM | keycloak | à faire (rien à coder ; à vérifier lors config realm) | — | — |
+| KC-F-019 | Vérification e-mail et récupération mot de passe par Keycloak | Must | Flux KC natifs fonctionnels | KC-REALM | keycloak | en cours (`resetPasswordAllowed`, `loginWithEmailAllowed` dans realm JSON ; e-mail non configuré en local) | — | — |
+| KC-F-020 | Rôles/scopes techniques documentés sans dupliquer permissions métier | Must | Doc rôles/scopes à jour | KC-REALM, transverses | keycloak + frontend | à faire (rôles `user`/`admin` dans realm JSON ; doc à produire — OPEN-04) | — | AUR-016 (SEC = autorité métier) |
+
+## KC-S — Exigences de sécurité (PRD-KC §11)
+
+| ID | Résumé | Priorité | Critère d'acceptation | Module(s) | Couche | Statut | Règles BP/SEC applicables | Doublon/recoupement |
+|---|---|---|---|---|---|---|---|---|
+| KC-S-001 | AuthCode + PKCE S256 pour le client navigateur | Must | PKCE S256 vérifié côté KC | authentication, KC-REALM | frontend + keycloak | en cours (S256 côté front ; `pkce.code.challenge.method=S256` dans realm) | SEC-16, SEC-42 | KC-F-003 |
+| KC-S-002 | Aucun client secret dans le frontend | Must | Aucun secret dans le bundle | authentication | frontend | fait (client public, `VITE_*` publiques, `.env` ignoré) | SEC-03, SEC-37 | AUR-NFR-003 |
+| KC-S-003 | Redirect/post-logout/web origins strictement autorisés | Must | Allowlist par environnement | KC-REALM, routes | keycloak + frontend | en cours (`localhost:5005` only en local ; multi-env à définir — OPEN-02) | SEC-24 | — |
+| KC-S-004 | Validation signature/issuer/audience/exp dans chaque API | Must | JWT invalide → 401 | KC-RESOURCE-SERVER | backend | hors dépôt | — | KC-F-007 |
+| KC-S-005 | Aucun token Google accepté directement par les API | Must | API rejettera un token Google | KC-RESOURCE-SERVER | backend | hors dépôt | — | KC-F-012 |
+| KC-S-006 | Secrets Admin API protégés, privilèges minimaux | Must | Pas de secret en clair, droits minimaux | KC-IDENTITY-ADMIN | backend + keycloak | hors dépôt | SEC-36/38 (si code front concerné) | KC-F-011 |
+| KC-S-007 | Aucun mot de passe/code/token/secret dans les logs | Must | Audit des logs | transverses | toutes | à faire (frontend : `ApiError` ne logge pas le token ; revue logs à faire — AT-KC-013) | SEC-40 | — |
+| KC-S-008 | HTTPS hors local, protection échanges interservices | Must | TLS en test/prod | KC-INFRA | infra | à faire (OPEN-02 ; local = HTTP autorisé PRD-KC §10.2) | SEC-24 | — |
+| KC-S-009 | Contrôles state, nonce, PKCE contre rejeu/substitution | Must | Paramètres OIDC vérifiés | authentication | frontend | en cours (keycloak-js gère state/nonce ; à tester E2E — AT-KC-001) | SEC-16, SEC-17 | KC-F-003 |
+| KC-S-010 | Minimisation données personnelles dans claims et journaux | Must | Claims/logs minimaux | KC-REALM, transverses | keycloak + frontend | à faire (claims actuels = email/name ; revue nécessaire) | SEC-10/11 (minimisation) | — |
+| KC-S-011 | Fail closed si contrôle d'autorisation obligatoire indisponible | Must | Refus si Security Service down | KC-SECURITY-INTEROP | backend | hors dépôt | SEC-02 | — |
+| KC-S-012 | Rotation clés et secrets documentée | Must | Procédure rotation documentée | KC-INFRA, KC-IDENTITY-ADMIN | infra + backend | à faire (AT-KC-010 pour JWKS) | — | — |
+| KC-S-013 | Données session (IP, User-Agent) accès restreint + durée définie | Must | Conservation définie | KC-REALM, KC-EVENTS-AUDIT | keycloak + backend | à faire (OPEN-10) | — | — |
+
+## KC-NF — Exigences non fonctionnelles (PRD-KC §12)
+
+| ID | Résumé | Priorité | Critère d'acceptation | Module(s) | Couche | Statut | Règles BP/SEC applicables | Doublon/recoupement |
+|---|---|---|---|---|---|---|---|---|
+| KC-NF-001 | Disponibilité : healthchecks + redémarrage/restauration | Must | KC + Postgres redémarrent sans perte | KC-INFRA | infra | en cours (healthcheck compose présent ; **pas de Postgres ni volume — H2 volatile** ; sauvegarde à faire) | — | AT-KC-012 |
+| KC-NF-002 | Performance : validation JWT locale, pas d'appel KC par requête | Must | AUCun appel réseau KC par requête métier | KC-RESOURCE-SERVER | backend | hors dépôt | BP-23 (n/a backend) | KC-F-007 |
+| KC-NF-003 | Scalabilité : ressources KC et microservices évolutives indépendamment | Should | Dimensionnement indépendant | KC-INFRA | infra | à faire | — | — |
+| KC-NF-004 | Maintenabilité : versions et config documentées, reproductibles | Must | Compose + realm JSON versionnés (fait en local) ; durcissement prod à faire | KC-INFRA | infra | en cours | — | OPEN-01 |
+| KC-NF-005 | Observabilité : logs structurés, métriques, corrélation sans secrets | Should | Logs propres + corrélation ID | KC-EVENTS-AUDIT, transverses | backend + frontend | partiel (`X-Correlation-ID` côté front ; logs backend hors dépôt) | SEC-40, BP-70 | — |
+| KC-NF-006 | Résilience : panne KC bloque nouvelles auth sans corrompre le métier | Must | Comportement dégradé propre | KC-INFRA, authentication | infra + frontend | à faire (page erreur à prévoir ; `ApiError`/NetworkError en place) | — | PRD-KC §13 |
+| KC-NF-007 | Confidentialité : données perso minimisées, durées définies | Must | Rétention définie | KC-REALM, KC-EVENTS-AUDIT | keycloak + backend | à faire (OPEN-10) | SEC-10 | — |
+| KC-NF-008 | Compatibilité : versions KC/Java/Spring/OIDC épinglées | Must | Versions documentées | KC-INFRA | infra + backend | en cours (KC 26.0 épinglé ; Spring Security côté backend hors dépôt) | — | OPEN-01 |
+
+## AT-KC — Critères d'acceptation (PRD-KC §15)
+
+| ID | Scénario | Couche | Statut | Module(s) |
+|---|---|---|---|---|
+| AT-KC-001 | Connexion OIDC AuthCode+PKCE | frontend + keycloak | en cours (E2E à exécuter : login `demo` sur realm local) | authentication, KC-REALM |
+| AT-KC-002 | Protection API : JWT valide accepté, invalide/expiré/mauvaise audience rejeté | backend | hors dépôt | KC-RESOURCE-SERVER |
+| AT-KC-003 | Aucun client secret dans les artefacts React | frontend | fait (`dist/` inspectable ; realm JSON = config publique locale) | authentication |
+| AT-KC-004 | Utilisateur KC non actif ASPEN bloqué | backend + frontend | partiel (garde front OK ; blocage backend hors dépôt) | KC-ACCOUNT-STATUS |
+| AT-KC-005 | Identity provisionne/désactive via client limité | backend | hors dépôt | KC-IDENTITY-ADMIN |
+| AT-KC-006 | Google SSO : token final émis par realm ASPEN | keycloak + frontend | à faire (IdP Google absent) | KC-REALM |
+| AT-KC-007 | Pas de liaison Google sur simple égalité d'e-mail | backend | hors dépôt | KC-ACCESS-REQUEST |
+| AT-KC-008 | Nouvel utilisateur Google sans accès actif avant approbation | backend + frontend | partiel | KC-ACCESS-REQUEST, `/access-request` |
+| AT-KC-009 | Logout OIDC + état frontend nettoyé | frontend | en cours (à tester E2E) | authentication |
+| AT-KC-010 | Rotation JWKS : services acceptent nouvelle clé | backend | hors dépôt | KC-RESOURCE-SERVER |
+| AT-KC-011 | Indisponibilité : connexions échouent proprement, tokens non vérifiables rejetés | backend + frontend | à faire | KC-INFRA, KC-RESOURCE-SERVER, authentication |
+| AT-KC-012 | Docker : KC + PostgreSQL redémarrent sans perte | infra | à faire (**Postgres absent — H2 volatile**) | KC-INFRA |
+| AT-KC-013 | Aucun secret/mot de passe/token dans les journaux | toutes | à faire (revue + tests) | transverses |
+| AT-KC-014 | Panne Security Service → opérations protégées refusées | backend | hors dépôt | KC-SECURITY-INTEROP |
 
 ## Notes de lecture
 

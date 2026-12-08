@@ -102,6 +102,37 @@ Hiérarchie de résolution : **1. PRD (§18.1)** > **2. Guide sécurité** > **3
 - `getItemFromStore`/`setItemToStore` utilisent `localStorage` par défaut ; `SettingsProvider` y lit `sidenavCollapsed`/`fontFamily` ; MUI `modeStorageKey="aurora-mode"` y stocke le schéma de couleur.
 - **Décision proposée** : conforme à SEC-28/29 pour des **préférences non sensibles** (thème, UI). Règle : ces helpers ne doivent jamais recevoir de token ni de donnée personnelle ; à documenter dans `aurora-inventory.md` et garder sous surveillance en revue (AUR-NFR-004).
 
+### C-09 — Autorité du blocage de compte : frontend (PRD-A) vs backend (PRD-KC §6.4)
+
+- **PRD-A** AUR-012 : le frontend vérifie l'état du compte via Identity après login et bloque les espaces protégés.
+- **PRD-KC** §6.4 + KC-F-009 : Keycloak authentifie, **Identity Service (backend) fait autorité** ; le contrôle doit être appliqué côté backend, pas uniquement dans React.
+- **Décision proposée** (hiérarchie PRD-KC §6.4 = exigence de sécurité) : le **backend bloque** ; le frontend ne fait qu'améliorer l'expérience (garde `RequireAuth` + page `/access-request`). Le statut affiché vient d'Identity, jamais du token seul. Implémenté côté front ; blocage backend = KC-ACCOUNT-STATUS (hors dépôt).
+
+### C-10 — Énumération des statuts de compte ASPEN
+
+- **PRD-A** AUR-012 : `pending/suspended/disabled`.
+- **PRD-KC** OPEN-07 : `PENDING, APPROVED, REJECTED, SUSPENDED, DISABLED, PROVISIONING_FAILED`.
+- **Constat** : les deux ensembles coexistent — `pending/suspended/disabled` (frontend) est un sous-ensemble UX des statuts métier complets.
+- **Décision proposée** : le frontend mappe tout statut non `APPROVED`/`active` vers un blocage UX générique ; l'énumération canonique et les transitions restent à définir côté Identity (OPEN-07). Ne pas inventer de statuts dans le code frontend — le type `AccountLifecycleStatus` est un stub « contrat à confirmer ».
+
+### C-11 — Audience du token JWT (OPEN-04)
+
+- **PRD-KC** §9 : `aud` = « l'API cible **ou** la stratégie d'audience documentée » — non tranché.
+- **Constat** : 3 API (ID, SEC, PM) + un frontend → audience unique `aspen-api` ou une par service ? Impacte les clients HTTP (claim `aud` attendu par service) et les mappers Keycloak.
+- **Décision proposée** : **audience commune `aspen-api`** (mapper déjà présent dans `keycloak/aspen-realm.json`) si les 3 services partagent les mêmes règles de confiance ; sinon une audience par service. À arbitrer avec l'équipe backend avant KC-RESOURCE-SERVER — **bloquant pour les 3 services**.
+
+### C-12 — Renouvellement de session et cookies tiers (OPEN-11)
+
+- **PRD-KC** OPEN-11 : politique de révocation sessions/refresh/access tokens non définie ; §6.5 : indisponibilité KC ≠ expiration.
+- **Constat** : `AuthProvider` utilise `updateToken` ; `silentCheckSso` non activé (iframe = cookie tiers, souvent bloqué par Safari/ navigateurs stricts).
+- **Décision proposée** : refresh token en mémoire + `updateToken(minValidity)` avant expiration ; si échec → redirect login complet (pas d'iframe). Révocation : session KC = source de vérité (§6.5), access tokens courts (~5 min). À valider avec la stratégie backend (KC-S-012 rotation).
+
+### C-13 — Bibliothèque OIDC React (OPEN-03)
+
+- **PRD-KC** OPEN-03 : bibliothèque à valider + évaluer un BFF ; PRD-A référence keycloak-js.
+- **Constat** : `keycloak-js@26.2.5` **déjà installé et intégré** (phase 3) ; tokens en mémoire (C-01).
+- **Décision proposée** : conserver `keycloak-js` (décision de fait, compatible PRD-A) ; **BFF à évaluer en phase 6** si l'UX logout/refresh ou la CSP le justifient — sinon rester sur tokens mémoire. Marquer OPEN-03 « partiellement arbitré ».
+
 ## b) Points à arbitrer du PRD §18.2 — reformulés en questions fermées
 
 | # | Question fermée | Options | Défaut recommandé |
@@ -116,17 +147,38 @@ Hiérarchie de résolution : **1. PRD (§18.1)** > **2. Guide sécurité** > **3
 | Q-08 | Gestion d'état global et cache serveur ? | a) état local + contexte minimal, pas de cache serveur ; b) TanStack Query ; c) autre | **a)** au bootstrap ; **b)** réévaluer en phase 5 si besoin de cache/invalidations (BP-20) |
 | Q-09 | Accessibilité, navigateurs, seuils de performance ? | a) WCAG 2.2 AA, navigateurs récents (2 dernières versions), budgets LCP≤2,5s/INP≤200ms/CLS≤0,1 ; b) autre | **a)** — aligné BP §8/§9 et PRD §5.3/§11 |
 | Q-10 | Pipeline CI/CD, hébergement, monitoring ? | a) GitHub Actions + hébergement statique + Sentry ; b) autre | **a)** CI = lint/typecheck/tests/build/audit (BP-64) ; Sentry + RUM (BP-70) ; hébergeur exact à confirmer avec l'infra |
-| Q-11 | Gestionnaire de paquets unique ? | a) npm (package-lock) ; b) pnpm (pnpm-lock) ; c) supprimer les deux et régénérer | **a) npm — tranché le 2026-12-08** : pnpm non installé dans l'environnement, `npm ci` validé (411 paquets). `pnpm-lock.yaml` à supprimer une fois la décision actée (fichier suivi git, suppression à confirmer). Audit npm : 29 vulnérabilités (1 critique) à traiter — cf. SEC-34 |
+| Q-11 | Gestionnaire de paquets unique ? | a) npm (package-lock) ; b) pnpm (pnpm-lock) ; c) supprimer les deux et régénérer | **a) npm — tranché le 2026-12-08** : pnpm non installé dans l'environnement, `npm ci` validé (411 paquets). `pnpm-lock.yaml` à supprimer une fois la décision actée (fichier suivi git, suppression à confirmer). Audit npm : 29 vulnérabilités (1 critique) à traiter — cf. SEC-34. **Mise à jour** : `npm audit fix` → 7 modérées restantes (dev-only) |
+
+## b2) Points ouverts PRD-KC (OPEN-01…12) — reformulés en questions fermées
+
+| # | Question fermée | Options | Défaut recommandé | Bloque |
+|---|---|---|---|---|
+| OPEN-01 | Version Keycloak et stratégie de mise à niveau ? | a) KC 26.x épinglé (déjà en local) ; b) autre LTS | **a)** 26.x — image `quay.io/keycloak/keycloak:26.0` déjà en place ; documenter upgrades | KC-INFRA, KC-NF-008 |
+| OPEN-02 | Domaines/URL du realm par env + TLS/proxy ? | a) sous-domaine dédié + proxy TLS ; b) même domaine ; c) autre | **a)** — requis pour KC-S-008 et redirect URIs multi-env | KC-INFRA, KC-REALM, AUR-025 |
+| OPEN-03 | Bibliothèque OIDC + stockage tokens + BFF ? | a) keycloak-js + mémoire ; b) keycloak-js + BFF ; c) autre lib | **a)** — déjà implémenté (C-13) ; réévaluer BFF en phase 6 | authentication, C-01 |
+| OPEN-04 | Audiences exactes des 3 API + mapping claims/rôles/scopes ? | a) audience commune `aspen-api` ; b) audience par service ; c) mixte | **a)** si confiance partagée — mapper déjà créé ; **à trancher avec backend** | KC-REALM, KC-RESOURCE-SERVER, services/* |
+| OPEN-05 | Permissions exactes du client Admin REST Identity ? | a) realm-management minimal (users/groups lecture+écriture ciblée) ; b) plus large | **a)** — à définir avec l'équipe ID ; à documenter dans KC-REALM | KC-IDENTITY-ADMIN |
+| OPEN-06 | Mécanisme de réception des événements KC (livraison, auth, reprise, dédup) ? | a) events SPI → file/HTTP ; b) polling Admin API ; c) Kafka/autre | **b) polling périodique Admin API** (simple, pas d'infra event) ou **a)** si broker déjà présent — à trancher avec infra | KC-EVENTS-AUDIT |
+| OPEN-07 | Statuts ASPEN canoniques + comportements PENDING/APPROVED/REJECTED/SUSPENDED/DISABLED/PROVISIONING_FAILED ? | a) enum complet §18 PRD-KC ; b) sous-ensemble frontend | **a)** enum complet côté Identity ; frontend = blocage générique (C-10) | KC-ACCOUNT-STATUS, identity/profile, `/access-request` |
+| OPEN-08 | Approbateurs, données, notifications, délais, expiration des demandes d'accès ? | a) rôle admin ASPEN + notification e-mail + expiration 7j ; b) autre | **a)** — à confirmer avec le métier | KC-ACCESS-REQUEST |
+| OPEN-09 | Règles MFA par catégorie d'utilisateurs ? | a) MFA pour admins seulement ; b) tous ; c) désactivé | **a)** admins d'abord, extension ensuite — KC-F-018 (Should) | KC-REALM (différé) |
+| OPEN-10 | Durées de conservation sessions, IP, User-Agent ? | a) IP/UA 90j, sessions KC natives ; b) autre | **a)** — à aligner avec politique RGPD/rétention ASPEN | KC-EVENTS-AUDIT, KC-S-013 |
+| OPEN-11 | Politique révocation sessions/refresh/access tokens ? | a) access 5min + refresh 30min + `updateToken` ; b) sessions longues | **a)** — cf. C-12 ; à valider backend | authentication, KC-REALM |
+| OPEN-12 | HA, sauvegarde, restauration, supervision en prod ? | a) mono-instance + backups Postgres testés ; b) cluster | **a)** pour le MVP — à confirmer avec l'infra | KC-INFRA |
 
 ## c) Dépendances externes manquantes (PRD §16)
 
 | Dépendance | Éléments à obtenir/valider | Bloque |
 |---|---|---|
-| Keycloak | URL realm, client ID **public**, redirect URIs, post-logout URI, scopes, claims, audience, paramètres de session, thème ASPEN des pages KC | AUR-011 à AUR-014 (phase 3) |
-| Identity Service | Endpoints profil / état du compte / préférences, modèles d'erreur, contrat provisioning/demande d'accès | AUR-012, AUR-015 (phases 3, 5) |
-| Security Service | Contrat de récupération permissions/capacités, périmètre des ressources, erreurs, stratégie cache/refresh | AUR-016 (phase 5) |
+| Keycloak | URL realm, client ID **public**, redirect URIs, post-logout URI, scopes, claims, audience, paramètres de session, thème ASPEN des pages KC | AUR-011 à AUR-014 (phase 3) ; KC-F-001/004/005/020 ; OPEN-02/04/11 |
+| Keycloak (infra) | Version épinglée (KC 26.x local), PostgreSQL dédiée + volume + sauvegardes, réseau privé, TLS/proxy hors local, stratégie événements (OPEN-06) | KC-INFRA, KC-NF-001/004/008, AT-KC-012 ; OPEN-01/02/06/12 |
+| Keycloak (Admin REST) | Permissions exactes du client technique Identity (realm-management), secrets par env sécurisé, opérations idempotentes | KC-IDENTITY-ADMIN, KC-F-010/011 ; OPEN-05 |
+| Google Cloud | Projet OAuth, client ID/secret, URI de redirection Keycloak, procédure de liaison sécurisée | KC-F-012/013/014, AT-KC-006/007/008 ; OPEN-08 |
+| Contrat claims/JWT | `iss`, `sub`↔`user_identity.id`, `aud` (OPEN-04), `azp`, `jti`, mapping rôles/scopes | KC-RESOURCE-SERVER, KC-F-007/009 ; bloque les 3 API |
+| Identity Service | Endpoints profil / état du compte / préférences / demande d'accès, modèles d'erreur, enum statuts (OPEN-07), workflow approbation | AUR-012, AUR-015, KC-F-008/009/014 ; Q-04, OPEN-07/08 |
+| Security Service | Contrat de récupération permissions/capacités, périmètre des ressources, erreurs, stratégie cache/refresh, comportement fail closed | AUR-016, KC-S-011, AT-KC-014 ; Q-05 |
 | Project Management Service | OpenAPI complet : organisations, invitations, adhésions, projets, WBS, dépendances, calendriers, ressources, finances, exécution, rapports | AUR-017 (phase 5) — **bloquant majeur** |
-| Infrastructure | Domaines, HTTPS, reverse proxy (fallback SPA), CORS, configuration environnements, hébergement statique, pipeline CI/CD | AUR-025, NFR-008 (phase 6) ; Q-01, Q-10 |
+| Infrastructure | Domaines, HTTPS, reverse proxy (fallback SPA), CORS, configuration environnements, hébergement statique, pipeline CI/CD, monitoring, rétention logs | AUR-025, NFR-008, KC-S-008/013, KC-NF-005 ; Q-01, Q-10, OPEN-02/10/12 |
 | Aurora | Licence MIT confirmée (`LICENSE.md`, ThemeWagon) ; archive source exacte ; limites d'utilisation de la version Free | AUR-001, AUR-004 (phase 1) — licence déjà vérifiée localement |
 
 ## Points détectés en plus (hors §18.2)

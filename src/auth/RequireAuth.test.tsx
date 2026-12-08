@@ -13,6 +13,10 @@ vi.mock('providers/AuthProvider', () => ({
   useAuth: () => authState,
 }));
 
+vi.mock('components/loading/PageLoader', () => ({
+  default: () => <div data-testid="page-loader" />,
+}));
+
 const renderGuard = () =>
   render(
     <MemoryRouter initialEntries={['/app']}>
@@ -40,7 +44,7 @@ describe('RequireAuth', () => {
   it('affiche un loader pendant l\u2019initialisation', () => {
     renderGuard();
     expect(screen.queryByText('Contenu protégé')).not.toBeInTheDocument();
-    expect(document.querySelector('.MuiCircularProgress-root')).toBeInTheDocument();
+    expect(screen.getByTestId('page-loader')).toBeInTheDocument();
   });
 
   it('redirige vers /login si non authentifié', () => {

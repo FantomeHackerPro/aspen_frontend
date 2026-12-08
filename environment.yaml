@@ -1,0 +1,32 @@
+# environment.yaml — Devin snapshot-setup blueprint pour aspen-frontend
+# À valider via `devin.exe cloud drs blueprint-create` une fois authentifié.
+
+initialize:
+  - run: |
+      # Node 22 LTS requis par Vite 7 / Vitest 5 (Node >= 20.19 ou 22.12+)
+      node --version || (curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs)
+      npm ci
+
+maintenance:
+  - run: |
+      npm ci
+
+knowledge:
+  - name: lint
+    contents: |
+      npm run lint        # eslint . --max-warnings 0
+  - name: typecheck
+    contents: |
+      npm run typecheck   # tsc --noEmit (strict)
+  - name: test
+    contents: |
+      npm test            # vitest run (unitaire)
+      npm run test:e2e    # playwright test (nécessite navigateurs : npx playwright install chromium)
+  - name: startup
+    contents: |
+      npm run dev         # vite, port 5005 — VITE_DISABLE_AUTH=true pour l'UI sans Keycloak
+      npm run build       # build production
+  - name: notes
+    contents: |
+      Auth OIDC : variables VITE_OIDC_* dans .env.example (realm aspen, PKCE S256).
+      Ne jamais committer .env (ignoré) ni de secrets — VITE_* sont publiques.

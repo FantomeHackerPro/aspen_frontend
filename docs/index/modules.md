@@ -1,8 +1,10 @@
-# Cartographie des modules frontend ASPEN
+# Cartographie des modules ASPEN
 
-Sources : PRD §6 (domaines), §7 (routes), §9 (backend), §15 (phases). Les routes sont indicatives (PRD §7) ; la structure actuelle d'Aurora (`src/pages`, `src/layouts`, `src/routes`) fait foi pour l'existant — voir `aurora-inventory.md`.
+Sources : PRD-A (Aurora) §6/§7/§9/§15 pour le frontend ; PRD-KC (Keycloak) §5/§6/§10 pour l'infra et le backend. Les routes frontend sont indicatives ; la structure actuelle (`src/pages`, `src/layouts`, `src/routes`) fait foi pour l'existant — voir `aurora-inventory.md`.
 
 Légende backend : **KC** = Keycloak · **ID** = Identity Service · **SEC** = Security Service · **PM** = Project Management Service.
+
+> **Périmètre** : les modules frontend sont implémentés dans `aspen-frontend`. Les modules `KC-*` backend/infra sont **hors dépôt courant** sauf mention explicite (« partiel ») — leurs dépôts respectifs sont à identifier (PRD-KC §2, §16). Ne pas créer de code backend dans ce dépôt.
 
 ## Modules métier
 
@@ -202,3 +204,90 @@ Règle : aucun module métier n'importe un autre module métier directement ; pa
 4. **Phase 4 — Couche API** : clients ID/SEC/PM, gestion des erreurs, types depuis OpenAPI (AUR-015 à AUR-018, NFR-005/008).
 5. **Phase 5 — Domaines métier** : profile → organizations → projects → planning/resources/finance → execution/reporting → administration, selon disponibilité des contrats.
 6. **Phase 6 — Qualité/livraison** : tests E2E, a11y, perf, sécurité, build, déploiement (AUR-024/025, NFR-006/009/010).
+
+---
+
+# Modules Keycloak et backend (PRD-KC)
+
+Modules indexés mais **hors dépôt `aspen-frontend`** (sauf KC-INFRA/KC-REALM partiels). Aucun guide BP/SEC ne s'y applique — uniquement les exigences PRD-KC. Voir `proposed-backend-conventions.md` pour les conventions backend proposées (À VALIDER).
+
+### KC-INFRA — Déploiement Keycloak + PostgreSQL
+- **Objectif** : conteneur Keycloak version épinglée + `keycloak-db` PostgreSQL dédié, réseau privé, healthchecks, secrets externalisés, volumes persistants, sauvegarde/restauration testée, TLS hors local (PRD-KC §10).
+- **Couche** : infra (Docker Compose ; prod = orchestrateur à définir).
+- **Exigences** : KC-NF-001/003/004/006/008, KC-S-008/012, AT-KC-012 ; DEC-KC-001/002/003.
+- **Dépôt concerné** : `aspen-frontend` (**partiel** : `docker-compose.yml` + `keycloak/aspen-realm.json` existent — H2 volatile, pas de Postgres, pas de secrets externalisés) ; composition prod à définir avec l'infra.
+- **Dépendances** : DNS/TLS et hébergement (OPEN-02), version KC (OPEN-01).
+- **Phase** : transverse, avant tout environnement partagé.
+- **Critères de sortie** : redémarrage sans perte (AT-KC-012), healthchecks, sauvegarde/restauration testée, aucun secret en clair.
+
+### KC-REALM — Configuration du realm `aspen`
+- **Objectif** : realm isolé, client public `aspen-frontend` (PKCE S256), client technique Identity, scopes/mappers d'audience, thème ASPEN des pages KC, Google IdP (brokerage OIDC), politique de session, événements (PRD-KC §5, §6, §7, §16).
+- **Couche** : keycloak.
+- **Exigences** : KC-F-001/002/003/004/005/006/012/018/019/020, KC-S-003/010, AT-KC-001/006/010.
+- **Dépôt concerné** : `aspen-frontend/keycloak/aspen-realm.json` (**partiel** : realm + 2 clients + rôles + 2 users de test ; manque : thème, Google IdP, politiques session, minimisation claims).
+- **Dépendances** : KC-INFRA ; projet OAuth Google (OPEN-08/§17) ; audiences/claims (OPEN-04) ; permissions Admin REST (OPEN-05).
+- **Phase** : 3 (frontend) / transverse backend.
+- **Critères de sortie** : login/logout/Google fonctionnels ; allowlist stricte ; thème ASPEN ; claims minimaux documentés.
+
+### KC-RESOURCE-SERVER — Validation JWT locale dans les 3 API
+- **Objectif** : chaque microservice (Identity, Security, PM) valide localement signature (JWKS + cache/rotation), issuer, audience, exp ; jamais d'appel KC par requête ; rejet 401 propre (PRD-KC §8.2, §9, DEC-KC-006).
+- **Couche** : backend (Spring Security Resource Server JWT).
+- **Exigences** : KC-F-006/007, KC-S-004/005, KC-NF-002, AT-KC-002/010/011.
+- **Dépôt concerné** : hors dépôt (3 services Spring Boot — dépôts à identifier).
+- **Dépendances** : KC-REALM (issuer, JWKS, audiences — OPEN-04), versions Spring Security (KC-NF-008).
+- **Phase** : backend, avant exposition des API.
+- **Critères de sortie** : AT-KC-002/010/011 verts ; aucune dépendance runtime à KC pour valider un token.
+
+### KC-ACCOUNT-STATUS — Blocage backend des comptes non actifs
+- **Objectif** : Identity Service fait autorité sur le statut ASPEN ; un utilisateur Keycloak authentifié mais `PENDING/REJECTED/SUSPENDED/DISABLED/PROVISIONING_FAILED` est refusé côté backend, pas seulement dans React (PRD-KC §6.4 ; recoupement AUR-012).
+- **Couche** : backend (Identity Service).
+- **Exigences** : KC-F-009, AT-KC-004 ; OPEN-07 (énumération des statuts).
+- **Dépôt concerné** : hors dépôt.
+- **Dépendances** : KC-REALM (`sub` ↔ `user_identity.id`, §9), contrat Identity (Q-04).
+- **Phase** : backend, avant mise en prod.
+- **Critères de sortie** : AT-KC-004 vert ; mapping `sub`↔identité ASPEN non ambigu.
+
+### KC-IDENTITY-ADMIN — Client Admin REST (Client Credentials)
+- **Objectif** : Identity Service administre Keycloak via un client technique confidentiel à privilèges minimaux : provisioning idempotent, désactivation/réactivation, liaison IdP sécurisée, gestion des échecs partiels et réconciliation (PRD-KC §8.3, DEC-KC-007).
+- **Couche** : backend (Identity Service) + keycloak (client technique).
+- **Exigences** : KC-F-010/011/013/017, KC-S-006/012, AT-KC-005/007.
+- **Dépôt concerné** : hors dépôt ; permissions exactes = OPEN-05.
+- **Dépendances** : KC-REALM (client + rôles), contrats Identity.
+- **Phase** : backend.
+- **Critères de sortie** : AT-KC-005/007 verts ; aucun privilège au-delà du nécessaire ; opérations idempotentes.
+
+### KC-ACCESS-REQUEST — Demande d'accès des nouveaux utilisateurs Google
+- **Objectif** : un nouvel utilisateur via Google initie une demande d'accès ; approbation par un habilité → provisioning contrôlé ; jamais d'accès actif automatique ni liaison sur simple e-mail (PRD-KC §6.3, KC-F-013/014).
+- **Couche** : backend (Identity Service) + frontend (`/access-request` existe déjà, informatif).
+- **Exigences** : KC-F-013/014, AT-KC-007/008 ; AUR-014.
+- **Dépôt concerné** : backend hors dépôt ; frontend `features/identity` + `/access-request` dans `aspen-frontend` (à enrichir : soumission réelle, statuts).
+- **Dépendances** : KC-REALM (Google IdP), KC-IDENTITY-ADMIN, OPEN-08 (approbateurs/délais/notifications).
+- **Phase** : 3 (front) + backend.
+- **Critères de sortie** : AT-KC-007/008 verts ; workflow d'approbation documenté.
+
+### KC-SECURITY-INTEROP — Appels Identity/PM → Security Service
+- **Objectif** : décisions d'autorisation REST/JSON ; **fail closed** si Security Service indisponible ou réponse non fiable (PRD-KC §8.4, KC-S-011).
+- **Couche** : backend.
+- **Exigences** : KC-S-011, AT-KC-014.
+- **Dépôt concerné** : hors dépôt (Identity + PM → Security).
+- **Dépendances** : KC-RESOURCE-SERVER (JWT validé avant appel), contrat Security (Q-05).
+- **Phase** : backend.
+- **Critères de sortie** : AT-KC-014 vert.
+
+### KC-EVENTS-AUDIT — Événements, audit, traçabilité
+- **Objectif** : collecte sécurisée et dédupliquée des événements utiles (sessions, admin), corrélation, reprise, conservation définie ; distinguer événements KC / métier ID / décisions SEC ; aucun secret dans les logs (PRD-KC §14, KC-F-016).
+- **Couche** : backend + infra (+ frontend : `X-Correlation-ID` déjà propagé).
+- **Exigences** : KC-F-016/017, KC-S-007/013, KC-NF-005/007, AT-KC-013.
+- **Dépôt concerné** : hors dépôt (mécanisme de livraison = OPEN-06).
+- **Dépendances** : KC-INFRA (rétention), OPEN-06/OPEN-10.
+- **Phase** : backend.
+- **Critères de sortie** : collecte dédupliquée opérationnelle ; audit logs sans secrets (AT-KC-013).
+
+### KC-ACCEPTANCE — Scénarios AT-KC-001…014
+- **Objectif** : exécuter et documenter les 14 critères d'acceptation du PRD-KC §15 (voir `requirements.md` → table AT-KC).
+- **Couche** : transverse.
+- **Exigences** : AT-KC-001…014.
+- **Dépôt concerné** : `aspen-frontend` pour AT-KC-001/003/009 (+013 partiel) ; les autres hors dépôt.
+- **Dépendances** : tous les modules KC-*.
+- **Phase** : continue (tests avec le code, AUR-024).
+- **Critères de sortie** : chaque AT-KC vert ou explicitement reporté avec justification.
