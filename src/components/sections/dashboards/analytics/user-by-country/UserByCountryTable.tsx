@@ -59,7 +59,7 @@ const UserByCountryTable = ({ data }: { data: UserByCountryData[] }) => {
 
   const averageGrowthRate = (summaryData.growthRate / summaryData.totalWeight).toFixed(2) + '%';
 
-  const summaryRow = {
+  const summaryRow: UserByCountryData = {
     id: '',
     country: { name: '', flag: '' },
     totalUsers: summaryData.totalUsers,

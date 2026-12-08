@@ -36,7 +36,7 @@ export interface TopCampaignsData {
 }
 
 export interface UserByCountryData {
-  id: number;
+  id: number | '';
   country: {
     name: string;
     flag: string;

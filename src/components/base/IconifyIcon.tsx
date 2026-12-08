@@ -27,6 +27,7 @@ export const IconifyIcon = ({ icon, flipOnRTL = false, color, sx, ...rest }: Ico
         { verticalAlign: 'baseline' },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Box + Iconify Icon: les props SVG d'Iconify entrent en conflit avec BoxOwnProps (ex. display)
       {...(rest as any)}
       icon={icon}
       id={uniqueId}

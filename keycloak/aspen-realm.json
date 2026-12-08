@@ -1,0 +1,95 @@
+{
+  "realm": "aspen",
+  "enabled": true,
+  "displayName": "ASPEN",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "user", "description": "Utilisateur ASPEN standard" },
+      { "name": "admin", "description": "Administrateur ASPEN" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "aspen-frontend",
+      "name": "ASPEN Frontend",
+      "description": "SPA ASPEN — Authorization Code + PKCE S256 (client public, PRD §8)",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5005/auth/callback",
+        "http://localhost:5005/*"
+      ],
+      "webOrigins": ["http://localhost:5005"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5005/login##http://localhost:5005"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-aspen-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "aspen-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "aspen-api",
+      "name": "ASPEN API (audience)",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "demo",
+      "enabled": true,
+      "email": "demo@aspen.local",
+      "emailVerified": true,
+      "firstName": "Démo",
+      "lastName": "ASPEN",
+      "credentials": [
+        { "type": "password", "value": "Demo1234!", "temporary": false }
+      ],
+      "realmRoles": ["user"]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@aspen.local",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "ASPEN",
+      "credentials": [
+        { "type": "password", "value": "Admin1234!", "temporary": false }
+      ],
+      "realmRoles": ["admin", "user"]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "aspen-frontend",
+      "roles": ["user", "admin"]
+    }
+  ]
+}

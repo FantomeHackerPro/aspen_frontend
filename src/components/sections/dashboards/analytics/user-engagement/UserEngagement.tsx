@@ -40,7 +40,7 @@ const UserEngagement = ({ data }: UserEngagementProps) => {
   const chartRef = useRef<null | EChartsReactCore>(null);
   const { legendState, handleLegendToggle } = useToggleChartLegends(chartRef);
 
-  const handleChange = (event: SyntheticEvent, newValue: number) => {
+  const handleChange = (_event: SyntheticEvent, newValue: number) => {
     setTabIndex(newValue);
   };
 

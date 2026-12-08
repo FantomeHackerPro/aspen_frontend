@@ -34,7 +34,7 @@ export const AvatarGroup: Components<Omit<Theme, 'components'>>['MuiAvatarGroup'
     },
     root: ({ ownerState: { max } }) => ({
       ...[...Array(max)].reduce(
-        (result, curr, index) => ({
+        (result, _curr, index) => ({
           ...result,
           [`& > .${avatarClasses.root}:nth-of-type(${index + 1})`]: {
             zIndex: Number(max) - index,

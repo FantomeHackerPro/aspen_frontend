@@ -19,8 +19,3 @@ export const initialConfig: Config = {
   drawerWidth: mainDrawerWidth.full,
   fontFamily: fontFamilies[0],
 };
-
-export const defaultAuthCredentials = {
-  email: 'demo@aurora.com',
-  password: 'password123',
-};

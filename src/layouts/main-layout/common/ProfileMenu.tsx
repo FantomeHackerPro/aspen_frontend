@@ -17,7 +17,7 @@ import {
   paperClasses,
 } from '@mui/material';
 import Menu from '@mui/material/Menu';
-import { users } from 'data/users';
+import { useAuth } from 'providers/AuthProvider';
 import paths from 'routes/paths';
 import IconifyIcon from 'components/base/IconifyIcon';
 import StatusAvatar from 'components/base/StatusAvatar';
@@ -30,6 +30,7 @@ interface ProfileMenuItemProps extends MenuItemProps {
 }
 
 const ProfileMenu = () => {
+  const { user, logout } = useAuth();
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
@@ -38,7 +39,7 @@ const ProfileMenu = () => {
   const handleClose = () => setAnchorEl(null);
 
   const handleSnackbarOpen = () => setSnackbarOpen(true);
-  const handleSnackbarClose = (_event: SyntheticEvent, reason?: SnackbarCloseReason) => {
+  const handleSnackbarClose = (_event: Event | SyntheticEvent, reason?: SnackbarCloseReason) => {
     if (reason === 'clickaway') return;
     setSnackbarOpen(false);
   };
@@ -55,9 +56,8 @@ const ProfileMenu = () => {
       }}
     >
       <StatusAvatar
-        alt={demoUser.name}
+        alt={user?.name ?? 'Utilisateur'}
         status="online"
-        src={demoUser.avatar ?? undefined}
         sx={{
           width: 40,
           height: 40,
@@ -98,8 +98,7 @@ const ProfileMenu = () => {
         >
           <StatusAvatar
             status="online"
-            alt={demoUser.name}
-            src={demoUser.avatar ?? undefined}
+            alt={user?.name ?? 'Utilisateur'}
             sx={{ width: 48, height: 48 }}
           />
           <Box>
@@ -110,21 +109,11 @@ const ProfileMenu = () => {
                 mb: 0.5,
               }}
             >
-              {demoUser.name}
+              {user?.name ?? 'Utilisateur'}
             </Typography>
-            {demoUser.designation && (
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  color: 'warning.main',
-                }}
-              >
-                {demoUser.designation}
-                <IconifyIcon
-                  icon="material-symbols:diamond-rounded"
-                  color="warning.main"
-                  sx={{ verticalAlign: 'text-bottom', ml: 0.5 }}
-                />
+            {user?.email && (
+              <Typography variant="subtitle2" sx={{ color: 'text.secondary' }}>
+                {user.email}
               </Typography>
             )}
           </Box>
@@ -166,13 +155,13 @@ const ProfileMenu = () => {
         </Box>
         <Divider />
         <Box sx={{ py: 1 }}>
-          {demoUser ? (
-            <ProfileMenuItem onClick={handleClose} icon="material-symbols:logout-rounded">
-              Sign Out
+          {user ? (
+            <ProfileMenuItem onClick={logout} icon="material-symbols:logout-rounded">
+              Déconnexion
             </ProfileMenuItem>
           ) : (
             <ProfileMenuItem href={paths.login} icon="material-symbols:login-rounded">
-              Sign In
+              Connexion
             </ProfileMenuItem>
           )}
         </Box>
@@ -205,11 +194,3 @@ const ProfileMenuItem = ({
 };
 
 export default ProfileMenu;
-
-const demoUser = {
-  id: 0,
-  email: 'guest@mail.com',
-  name: 'Guest',
-  avatar: users[13].avatar,
-  designation: 'Merchant Captian ',
-};

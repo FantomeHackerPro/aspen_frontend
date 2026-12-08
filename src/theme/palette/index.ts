@@ -113,12 +113,13 @@ declare module '@mui/material/styles' {
 const common = generatePaletteChannel({ white: basic.white, black: basic.black });
 const grey = generatePaletteChannel(colorGrey);
 
+// Bleu nuit ASPEN : primary décalé vers le côté foncé de l'échelle blue (AUR-006).
 const primary = generatePaletteChannel({
-  lighter: blue[50],
+  lighter: blue[100],
   light: blue[400],
-  main: blue[500],
-  dark: blue[600],
-  darker: blue[900],
+  main: blue[800],
+  dark: blue[900],
+  darker: blue[950],
 });
 const secondary = generatePaletteChannel({
   lighter: purple[50],

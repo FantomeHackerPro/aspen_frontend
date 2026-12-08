@@ -62,8 +62,8 @@ const CustomTablePaginationAction = ({
           showLastButton={upSm}
           count={Math.ceil(count / rowsPerPage)}
           page={page + 1}
-          onChange={(event: MouseEvent<HTMLButtonElement>, page: number) =>
-            onPageChange(event, page - 1)
+          onChange={(event, newPage) =>
+            onPageChange(event as MouseEvent<HTMLButtonElement>, newPage - 1)
           }
           sx={{ flexShrink: 0 }}
         />

@@ -50,26 +50,28 @@ const previousIcon = () => (
   <IconifyIcon icon="material-symbols:chevron-left-rounded" fontSize={20} />
 );
 
-const paginationCustomVariants: ComponentsVariants['MuiPaginationItem'] = paginationSolidColors.map(
-  (color) => ({
-    props: { variant: 'solid', color: color as PaginationProps['color'] },
-    style: ({ theme }: { theme: Omit<Theme, 'components'> }) => {
-      const paletteColor = theme.vars.palette[color];
-      return {
-        [`&.${paginationItemClasses.selected}, &.${paginationItemClasses.selected}:hover`]: {
-          backgroundColor: paletteColor.dark,
-          color: paletteColor.contrastText,
+type PaginationItemVariants = NonNullable<
+  ComponentsVariants<Omit<Theme, 'components'>>['MuiPaginationItem']
+>;
+
+const paginationCustomVariants: PaginationItemVariants = paginationSolidColors.map((color) => ({
+  props: { variant: 'solid', color: color as PaginationProps['color'] },
+  style: ({ theme }: { theme: Omit<Theme, 'components'> }) => {
+    const paletteColor = theme.vars.palette[color];
+    return {
+      [`&.${paginationItemClasses.selected}, &.${paginationItemClasses.selected}:hover`]: {
+        backgroundColor: paletteColor.dark,
+        color: paletteColor.contrastText,
+      },
+      [`&.${paginationItemClasses.colorPrimary}`]: {
+        [`&.${paginationItemClasses.selected}`]: {
+          color: theme.vars.palette.common.white,
+          backgroundColor: theme.vars.palette.primary.main,
         },
-        [`&.${paginationItemClasses.colorPrimary}`]: {
-          [`&.${paginationItemClasses.selected}`]: {
-            color: theme.vars.palette.common.white,
-            backgroundColor: theme.vars.palette.primary.main,
-          },
-        },
-      };
-    },
-  }),
-);
+      },
+    };
+  },
+}));
 
 const Pagination: Components<Omit<Theme, 'components'>>['MuiPagination'] = {
   defaultProps: {
