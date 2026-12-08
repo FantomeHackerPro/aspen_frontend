@@ -55,13 +55,7 @@ const Starter = () => {
             >
               Edit me!
             </Typography>
-            <Button
-              href={paths.documentation}
-              target="_blank"
-              variant="contained"
-              color="primary"
-              sx={{ width: 1 }}
-            >
+            <Button href={paths.root} variant="contained" color="primary" sx={{ width: 1 }}>
               Get Started
             </Button>
           </Box>

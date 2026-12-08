@@ -52,7 +52,7 @@ export default tseslint.config(
       'react-hooks/immutability': 'off',
       'react-hooks/incompatible-library': 'off',
       '@typescript-eslint/ban-ts-comment': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [
         'error',
         {

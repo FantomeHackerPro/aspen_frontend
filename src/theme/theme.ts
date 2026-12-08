@@ -1,4 +1,5 @@
 import type {} from '@mui/lab/themeAugmentation';
+import type { ThemeOptions } from '@mui/material/styles';
 import type {} from '@mui/material/themeCssVarsAugmentation';
 import type {} from '@mui/x-data-grid/themeAugmentation';
 import AppBar from './components/AppBar';
@@ -45,8 +46,8 @@ import { paletteOptions } from './palette';
 import shadows from './shadows';
 import sxConfig from './sxConfig';
 
-export const themeOverrides = {
-  cssVariables: { colorSchemeSelector: 'data-aurora-color-scheme', cssVarPrefix: 'aurora' },
+export const themeOverrides: ThemeOptions = {
+  cssVariables: { colorSchemeSelector: 'data-aspen-color-scheme', cssVarPrefix: 'aspen' },
   shadows: ['none', ...shadows],
   colorSchemes: {
     light: {

@@ -17,7 +17,7 @@ const ThemeProvider = ({ children }: PropsWithChildren) => {
   });
 
   return (
-    <MuiThemeProvider disableTransitionOnChange theme={theme} modeStorageKey="aurora-mode">
+    <MuiThemeProvider disableTransitionOnChange theme={theme} modeStorageKey="aspen-mode">
       <CssBaseline enableColorScheme />
       {children}
     </MuiThemeProvider>

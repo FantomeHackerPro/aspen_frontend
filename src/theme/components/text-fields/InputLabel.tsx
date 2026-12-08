@@ -7,14 +7,18 @@ declare module '@mui/material/InputLabel' {
   }
 }
 
-const getApplyShrink = (ownerState: any) => {
+interface InputLabelOwnerStateLike {
+  shrink?: boolean;
+  focused?: boolean;
+  formControl?: { adornedStart?: boolean; filled?: boolean };
+}
+
+const getApplyShrink = (ownerState: InputLabelOwnerStateLike) => {
   let applyShrink = ownerState.shrink;
-  //@ts-ignore
-  if (ownerState.formControl.adornedStart) {
-    //@ts-ignore
+  if (ownerState.formControl?.adornedStart) {
     applyShrink = ownerState.focused || ownerState.formControl.filled;
   }
-  return applyShrink;
+  return applyShrink ?? false;
 };
 
 const InputLabel: Components<Omit<Theme, 'components'>>['MuiInputLabel'] = {

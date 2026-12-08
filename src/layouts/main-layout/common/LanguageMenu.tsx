@@ -19,7 +19,7 @@ const LanguageMenu = () => {
   const menuOpen = Boolean(anchorEl);
 
   const handleOpen = () => setOpen(true);
-  const handleClose = (_event: SyntheticEvent, reason?: SnackbarCloseReason) => {
+  const handleClose = (_event: Event | SyntheticEvent, reason?: SnackbarCloseReason) => {
     if (reason === 'clickaway') return;
     setOpen(false);
   };

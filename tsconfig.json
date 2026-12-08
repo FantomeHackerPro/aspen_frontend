@@ -19,16 +19,16 @@
     "jsx": "react-jsx",
 
     /* Linting */
-    // "strict": true,
-    // "noUnusedLocals": true,
-    // "noUnusedParameters": true,
-    // "noFallthroughCasesInSwitch": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
 
     "paths": {
       "*": ["./src/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "e2e", "vitest.config.ts", "playwright.config.ts"],
 
   "references": [{ "path": "./tsconfig.node.json" }]
 }

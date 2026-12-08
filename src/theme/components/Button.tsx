@@ -71,8 +71,13 @@ shapes.forEach((shape) => {
   });
 });
 
+type ButtonColorStyles = Record<
+  string,
+  { '&:hover': { backgroundColor: string; borderColor?: string } }
+>;
+
 const outlineStyles = (theme: Theme) =>
-  btnColors.reduce((acc: any, color) => {
+  btnColors.reduce<ButtonColorStyles>((acc, color) => {
     const paletteColor = theme.vars.palette[color];
 
     acc[
@@ -88,7 +93,7 @@ const outlineStyles = (theme: Theme) =>
   }, {});
 
 const textBtnStyles = (theme: Theme) =>
-  btnColors.reduce((acc: any, color) => {
+  btnColors.reduce<ButtonColorStyles>((acc, color) => {
     const paletteColor = theme.vars.palette[color];
 
     acc[

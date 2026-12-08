@@ -1,5 +1,5 @@
 {
-  "name": "aurora-free",
+  "name": "aspen-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,6 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "preview": "vite preview",
     "pretty": "prettier --write .",
     "predeploy": "vite build && cp ./dist/index.html ./dist/404.html",
@@ -24,9 +28,10 @@
     "@mui/x-data-grid": "^8.14.1",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.18",
-    "echarts": "6.0.0",
+    "echarts": "6.1.0",
     "echarts-for-react": "3.0.5",
     "gsap": "3.13.0",
+    "keycloak-js": "26.2.5",
     "lodash.merge": "^4.6.2",
     "react": "^19.2.0",
     "react-device-detect": "^2.2.3",
@@ -38,6 +43,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.38.0",
+    "@playwright/test": "1.65.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
     "@trivago/prettier-plugin-sort-imports": "^5.2.2",
     "@types/lodash.merge": "^4.6.9",
     "@types/node": "^24.8.1",
@@ -55,6 +64,7 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "gh-pages": "^6.3.0",
     "globals": "^16.4.0",
+    "jsdom": "31.0.1",
     "prettier": "^3.6.2",
     "sass": "^1.93.2",
     "typescript": "^5.9.3",
@@ -62,6 +72,7 @@
     "vite": "^7.1.11",
     "vite-plugin-checker": "^0.11.0",
     "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "5.1.2",
     "worker-loader": "^3.0.8"
   }
 }

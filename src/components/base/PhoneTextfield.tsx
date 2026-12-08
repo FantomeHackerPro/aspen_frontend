@@ -42,7 +42,7 @@ const PhoneTextfield = ({
       alignItems="center"
     >
       <CountrySelect
-        onChange={(event, value) => {
+        onChange={(_event, value) => {
           if (value) {
             setCountry(value);
           }
