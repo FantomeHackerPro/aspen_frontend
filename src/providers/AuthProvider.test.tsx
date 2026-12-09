@@ -158,4 +158,24 @@ describe('AuthProvider', () => {
       redirectUri: `${window.location.origin}/login`,
     });
   });
+
+  it('loginWithIdp redirige vers l’IdP brokéré indiqué', async () => {
+    const { result } = await setup();
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    act(() => {
+      result.current.loginWithIdp('google');
+    });
+    expect(mockKc.login).toHaveBeenCalledWith({
+      redirectUri: `${window.location.origin}/auth/callback`,
+      idpHint: 'google',
+    });
+  });
+
+  it('loginWithIdp ne fait rien sans configuration OIDC', async () => {
+    const { result } = await setup(false);
+    act(() => {
+      result.current.loginWithIdp('google');
+    });
+    expect(mockKc.login).not.toHaveBeenCalled();
+  });
 });

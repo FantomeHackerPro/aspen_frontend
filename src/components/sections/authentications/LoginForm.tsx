@@ -8,9 +8,11 @@ import paths from 'routes/paths';
 
 const LoginForm = () => {
   const navigate = useNavigate();
-  const { status, login } = useAuth();
+  const { status, login, loginWithIdp } = useAuth();
   // Drapeau « session expirée » posé par le handler 401 du client HTTP (usage unique).
   const [sessionExpired] = useState(() => consumeSessionExpired());
+  // Bouton Google affiché uniquement si l'IdP « google » est activé côté build (AUR-013).
+  const googleEnabled = import.meta.env.VITE_OIDC_GOOGLE_ENABLED === 'true';
 
   useEffect(() => {
     if (status === 'authenticated') {
@@ -83,6 +85,17 @@ const LoginForm = () => {
             >
               {status === 'loading' ? 'Vérification de la session…' : 'Se connecter'}
             </Button>
+            {googleEnabled && (
+              <Button
+                fullWidth
+                size="large"
+                variant="outlined"
+                onClick={() => loginWithIdp('google')}
+                disabled={status === 'loading' || unconfigured}
+              >
+                Continuer avec Google
+              </Button>
+            )}
             <Typography variant="subtitle2" sx={{ color: 'text.secondary' }}>
               Vous n&apos;avez pas de compte ?{' '}
               <Link href={paths.accessRequest} sx={{ ml: 0.5 }}>

@@ -124,7 +124,7 @@ Hiérarchie de résolution : **1. PRD (§18.1)** > **2. Guide sécurité** > **3
 ### C-12 — Renouvellement de session et cookies tiers (OPEN-11)
 
 - **PRD-KC** OPEN-11 : politique de révocation sessions/refresh/access tokens non définie ; §6.5 : indisponibilité KC ≠ expiration.
-- **Constat** : `AuthProvider` utilise `updateToken` ; `silentCheckSso` non activé (iframe = cookie tiers, souvent bloqué par Safari/ navigateurs stricts).
+- **Constat** : `AuthProvider` utilise `updateToken` ; renouvellement silencieux via `onTokenExpired` (keycloak-js replanifie à l'expiration) ; `silentCheckSso`/iframe non activé (cookie tiers, souvent bloqué par Safari/navigateurs stricts).
 - **Décision proposée** : refresh token en mémoire + `updateToken(minValidity)` avant expiration ; si échec → redirect login complet (pas d'iframe). Révocation : session KC = source de vérité (§6.5), access tokens courts (~5 min). À valider avec la stratégie backend (KC-S-012 rotation).
 
 ### C-13 — Bibliothèque OIDC React (OPEN-03)
@@ -132,6 +132,15 @@ Hiérarchie de résolution : **1. PRD (§18.1)** > **2. Guide sécurité** > **3
 - **PRD-KC** OPEN-03 : bibliothèque à valider + évaluer un BFF ; PRD-A référence keycloak-js.
 - **Constat** : `keycloak-js@26.2.5` **déjà installé et intégré** (phase 3) ; tokens en mémoire (C-01).
 - **Décision proposée** : conserver `keycloak-js` (décision de fait, compatible PRD-A) ; **BFF à évaluer en phase 6** si l'UX logout/refresh ou la CSP le justifient — sinon rester sur tokens mémoire. Marquer OPEN-03 « partiellement arbitré ».
+
+### C-14 — Alignement sur le guide `INTEGRATION_KEYCLOAK.md`
+
+- **Constat** : le guide propose un nommage différent du dépôt — clients `frontend-react`/`security-service`, rôles `aspen_user`/`security.*`, ports 5173/8081, audience `security-service`. Le dépôt utilise `aspen-frontend`/`aspen-api` (audience commune, OPEN-04) sur le port 5005.
+- **Décision** :
+  - **Rôles realm alignés** sur le guide dans `keycloak/aspen-realm.json` : `aspen_user`, `security.role.read`, `security.role.manage`, `security.permission.manage` (le frontend ne s'en sert pas pour l'UI ; `AuthUser.roles` reste informatif).
+  - **Clients, audience et port conservés** (`aspen-frontend`/`aspen-api`, port 5005) — cohérents avec OPEN-04 ; le nommage clients/ports du guide est un `[HYPOTHÈSE À VALIDER]` qui exigerait une coordination backend et ne doit pas être appliqué sans arbitrage.
+  - **Google IdP** : entrée `identityProviders[google]` ajoutée au realm (identifiants Google à remplacer) ; frontend `loginWithIdp('google')` + bouton gated `VITE_OIDC_GOOGLE_ENABLED` (AUR-013, KC-F-012).
+  - **Scope OIDC** `openid profile email` et **renouvellement silencieux** (`onTokenExpired`) ajoutés à `keycloak.init`.
 
 ## b) Points à arbitrer du PRD §18.2 — reformulés en questions fermées
 

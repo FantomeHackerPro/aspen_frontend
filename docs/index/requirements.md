@@ -61,7 +61,7 @@ Statuts : `à faire` / `en cours` / `fait` / `hors dépôt` (module indexé mais
 | KC-F-009 | Compte ASPEN non actif bloqué des fonctions protégées | Must | Blocage effectif même si KC authentifie | KC-ACCOUNT-STATUS (autorité), RequireAuth (UX) | backend + frontend | partiel (garde frontend en place ; blocage backend hors dépôt — OPEN-07) | SEC-02 | AUR-012 |
 | KC-F-010 | Identity Service administre Keycloak via Admin REST API | Must | Opérations autorisées via client technique | KC-IDENTITY-ADMIN | backend | hors dépôt | — | KC-F-011 |
 | KC-F-011 | Client technique en Client Credentials, privilèges minimaux | Must | Secrets injectés, droits limités | KC-IDENTITY-ADMIN, KC-REALM | backend + keycloak | hors dépôt (client `aspen-api` bearer-only créé dans realm JSON, non utilisé) | — | KC-S-006 |
-| KC-F-012 | Google IdP via Identity Brokering OIDC dans Keycloak | Must | Connexion Google → tokens realm ASPEN | KC-REALM | keycloak | à faire (IdP non configuré ; projet OAuth Google requis) | — | AUR-013 |
+| KC-F-012 | Google IdP via Identity Brokering OIDC dans Keycloak | Must | Connexion Google → tokens realm ASPEN | KC-REALM | keycloak | partiel (IdP `google` ajouté au realm JSON — identifiants Google à remplacer ; frontend : `loginWithIdp('google')` + bouton gated `VITE_OIDC_GOOGLE_ENABLED` — projet OAuth Google requis) | — | AUR-013 |
 | KC-F-013 | Liaison Google sécurisée, pas sur simple égalité d'e-mail | Must | Procédure explicite et traçable | KC-ACCESS-REQUEST, KC-IDENTITY-ADMIN | backend | hors dépôt | — | AT-KC-007 |
 | KC-F-014 | Demande d'accès pour nouveaux utilisateurs Google (approbation + provisioning) | Must | Aucun accès actif avant approbation | KC-ACCESS-REQUEST | backend + frontend (`/access-request`) | partiel (page frontend informative ; workflow backend hors dépôt) | — | AUR-014, AT-KC-008 |
 | KC-F-015 | Logout OIDC + nettoyage état local frontend | Must | Session KC terminée, état purgé | authentication | frontend | en cours (`logout()` branché ; post-logout URI à valider E2E) | SEC-21 | AUR-010 (inclus) |
@@ -69,7 +69,7 @@ Statuts : `à faire` / `en cours` / `fait` / `hors dépôt` (module indexé mais
 | KC-F-017 | Réconciliation Identity↔Keycloak sans devenir source des sessions | Should | Réconciliation idempotente | KC-IDENTITY-ADMIN | backend | hors dépôt | — | KC-F-016 |
 | KC-F-018 | Architecture compatible MFA ultérieure | Should | MFA activable sans refonte | KC-REALM | keycloak | à faire (rien à coder ; à vérifier lors config realm) | — | — |
 | KC-F-019 | Vérification e-mail et récupération mot de passe par Keycloak | Must | Flux KC natifs fonctionnels | KC-REALM | keycloak | en cours (`resetPasswordAllowed`, `loginWithEmailAllowed` dans realm JSON ; e-mail non configuré en local) | — | — |
-| KC-F-020 | Rôles/scopes techniques documentés sans dupliquer permissions métier | Must | Doc rôles/scopes à jour | KC-REALM, transverses | keycloak + frontend | à faire (rôles `user`/`admin` dans realm JSON ; doc à produire — OPEN-04) | — | AUR-016 (SEC = autorité métier) |
+| KC-F-020 | Rôles/scopes techniques documentés sans dupliquer permissions métier | Must | Doc rôles/scopes à jour | KC-REALM, transverses | keycloak + frontend | partiel (rôles `aspen_user` + `security.role.read/manage`, `security.permission.manage` alignés sur le guide dans realm JSON ; doc rôles/scopes à produire — OPEN-04) | — | AUR-016 (SEC = autorité métier) |
 
 ## KC-S — Exigences de sécurité (PRD-KC §11)
 

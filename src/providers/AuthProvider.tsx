@@ -30,6 +30,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   accountStatus: AccountStatus;
   login: () => void;
+  /** Connexion via un fournisseur d'identité brokéré par Keycloak (ex. « google », AUR-013). */
+  loginWithIdp: (idpHint: string) => void;
   logout: () => void;
   getAccessToken: () => Promise<string | null>;
 }
@@ -67,9 +69,18 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
     if (!oidcEnabled || !kc || initialized.current) return;
     initialized.current = true;
 
+    // Renouvellement silencieux : keycloak-js replanifie onTokenExpired à chaque
+    // setToken, donc updateToken réarme la prochaine échéance (guide §5.3).
+    kc.onTokenExpired = () => {
+      void kc.updateToken(30).catch((error: unknown) => {
+        console.error('Keycloak token renewal failed', error);
+      });
+    };
+
     kc.init({
       onLoad: 'check-sso',
       pkceMethod: 'S256',
+      scope: 'openid profile email',
       checkLoginIframe: false,
       silentCheckSsoFallback: false,
     })
@@ -92,6 +103,11 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
 
   const login = useCallback(() => {
     void keycloak?.login({ redirectUri: oidcRedirectUri() });
+  }, []);
+
+  // Connexion via un IdP brokéré (ex. « google ») — Identity Brokering Keycloak (AUR-013, KC-F-012).
+  const loginWithIdp = useCallback((idpHint: string) => {
+    void keycloak?.login({ redirectUri: oidcRedirectUri(), idpHint });
   }, []);
 
   const logout = useCallback(() => {
@@ -124,8 +140,8 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
   }, [getAccessToken]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, accountStatus, login, logout, getAccessToken }),
-    [status, user, accountStatus, login, logout, getAccessToken],
+    () => ({ status, user, accountStatus, login, loginWithIdp, logout, getAccessToken }),
+    [status, user, accountStatus, login, loginWithIdp, logout, getAccessToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

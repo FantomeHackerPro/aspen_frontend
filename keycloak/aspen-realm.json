@@ -10,8 +10,13 @@
   "editUsernameAllowed": false,
   "roles": {
     "realm": [
-      { "name": "user", "description": "Utilisateur ASPEN standard" },
-      { "name": "admin", "description": "Administrateur ASPEN" }
+      { "name": "aspen_user", "description": "Rôle applicatif de base ASPEN" },
+      { "name": "security.role.read", "description": "Lecture des rôles (service de sécurité)" },
+      { "name": "security.role.manage", "description": "Gestion des rôles (service de sécurité)" },
+      {
+        "name": "security.permission.manage",
+        "description": "Gestion des permissions (service de sécurité)"
+      }
     ]
   },
   "clients": [
@@ -24,7 +29,7 @@
       "bearerOnly": false,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:5005/auth/callback",
@@ -60,6 +65,24 @@
       "serviceAccountsEnabled": false
     }
   ],
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "REMPLACER_PAR_CLIENT_ID_GOOGLE",
+        "clientSecret": "REMPLACER_PAR_CLIENT_SECRET_GOOGLE",
+        "defaultScope": "openid profile email",
+        "syncMode": "IMPORT",
+        "useJwksUrl": "true"
+      }
+    }
+  ],
   "users": [
     {
       "username": "demo",
@@ -71,7 +94,7 @@
       "credentials": [
         { "type": "password", "value": "Demo1234!", "temporary": false }
       ],
-      "realmRoles": ["user"]
+      "realmRoles": ["aspen_user"]
     },
     {
       "username": "admin",
@@ -83,13 +106,23 @@
       "credentials": [
         { "type": "password", "value": "Admin1234!", "temporary": false }
       ],
-      "realmRoles": ["admin", "user"]
+      "realmRoles": [
+        "aspen_user",
+        "security.role.read",
+        "security.role.manage",
+        "security.permission.manage"
+      ]
     }
   ],
   "scopeMappings": [
     {
       "client": "aspen-frontend",
-      "roles": ["user", "admin"]
+      "roles": [
+        "aspen_user",
+        "security.role.read",
+        "security.role.manage",
+        "security.permission.manage"
+      ]
     }
   ]
 }
