@@ -120,6 +120,14 @@ function requireEnum<T extends string>(
   return value as T;
 }
 
+function requireNumber(record: Record<string, unknown>, field: string, label: string): number {
+  const value = record[field];
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    throw new Error(`Réponse PM invalide (${label}) : champ « ${field} » manquant`);
+  }
+  return value;
+}
+
 function parseOrganization(data: unknown): Organization {
   const record = asRecord(data, 'organization');
   requireString(record, 'id', 'organization');
@@ -195,4 +203,143 @@ export const listOrganizationPermissions = (
     `/api/v1/organizations/${organizationId}/permissions`,
     query,
     parseOrganizationPermission,
+  );
+
+// --- Projets (PMS-PRJ-001..006) ---
+/** Enum aligné sur `fr.ece.project_management_service.enums.ProjectStatus` (valeurs provisoires OQ-005). */
+export type ProjectStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+const PROJECT_STATUSES: readonly ProjectStatus[] = ['DRAFT', 'ACTIVE', 'ARCHIVED'];
+
+/** DTO aligné sur `ProjectResponse`. */
+export interface Project {
+  id: string;
+  organizationId: string;
+  creatorUserId: string;
+  name: string;
+  description?: string | null;
+  status: ProjectStatus;
+  startDate?: string | null;
+  endDate?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** DTO aligné sur `ProjectMembershipResponse` (le `role` est une chaîne libre côté backend). */
+export interface ProjectMembership {
+  id: string;
+  projectId: string;
+  userId: string;
+  role: string;
+  status: MembershipStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function parseProject(data: unknown): Project {
+  const record = asRecord(data, 'project');
+  requireString(record, 'id', 'project');
+  requireString(record, 'organizationId', 'project');
+  requireString(record, 'name', 'project');
+  requireEnum(record, 'status', PROJECT_STATUSES, 'project');
+  return data as Project;
+}
+
+function parseProjectMembership(data: unknown): ProjectMembership {
+  const record = asRecord(data, 'projectMembership');
+  requireString(record, 'id', 'projectMembership');
+  requireString(record, 'projectId', 'projectMembership');
+  requireString(record, 'userId', 'projectMembership');
+  requireEnum(record, 'status', MEMBERSHIP_STATUSES, 'projectMembership');
+  return data as ProjectMembership;
+}
+
+export const listProjects = (query: ListQuery = {}): Promise<Page<Project>> =>
+  fetchPage('/api/v1/projects', query, parseProject);
+
+export const getProject = async (projectId: string): Promise<Project> =>
+  parseProject(await projectManagementClient!.get<unknown>(`/api/v1/projects/${projectId}`));
+
+export const listProjectMembers = (
+  projectId: string,
+  query: ListQuery = {},
+): Promise<Page<ProjectMembership>> =>
+  fetchPage(`/api/v1/projects/${projectId}/members`, query, parseProjectMembership);
+
+// --- Structure de découpage (WBS) — PMS-WBS-001..005 ---
+/** Enum aligné sur `fr.ece.project_management_service.enums.WorkItemType` (valeurs provisoires OQ-005). */
+export type WorkItemType = 'TASK' | 'SUBTASK' | 'MILESTONE';
+const WORK_ITEM_TYPES: readonly WorkItemType[] = ['TASK', 'SUBTASK', 'MILESTONE'];
+
+/** Enum aligné sur `fr.ece.project_management_service.enums.WorkItemStatus` (valeurs provisoires OQ-005). */
+export type WorkItemStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
+const WORK_ITEM_STATUSES: readonly WorkItemStatus[] = ['TODO', 'IN_PROGRESS', 'DONE'];
+
+/** DTO aligné sur `WorkItemResponse`. */
+export interface WorkItem {
+  id: string;
+  projectId: string;
+  parentId?: string | null;
+  type: WorkItemType;
+  name: string;
+  description?: string | null;
+  duration?: number | null;
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
+  status: WorkItemStatus;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** DTO aligné sur `MilestoneResponse`. */
+export interface Milestone {
+  id: string;
+  projectId: string;
+  workItemId?: string | null;
+  name: string;
+  date?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function parseWorkItem(data: unknown): WorkItem {
+  const record = asRecord(data, 'workItem');
+  requireString(record, 'id', 'workItem');
+  requireString(record, 'projectId', 'workItem');
+  requireString(record, 'name', 'workItem');
+  requireEnum(record, 'type', WORK_ITEM_TYPES, 'workItem');
+  requireEnum(record, 'status', WORK_ITEM_STATUSES, 'workItem');
+  requireNumber(record, 'sortOrder', 'workItem');
+  return data as WorkItem;
+}
+
+function parseMilestone(data: unknown): Milestone {
+  const record = asRecord(data, 'milestone');
+  requireString(record, 'id', 'milestone');
+  requireString(record, 'projectId', 'milestone');
+  requireString(record, 'name', 'milestone');
+  return data as Milestone;
+}
+
+export const listWorkItems = (projectId: string, query: ListQuery = {}): Promise<Page<WorkItem>> =>
+  fetchPage(`/api/v1/projects/${projectId}/work-items`, query, parseWorkItem);
+
+export const getWorkItem = async (projectId: string, workItemId: string): Promise<WorkItem> =>
+  parseWorkItem(
+    await projectManagementClient!.get<unknown>(
+      `/api/v1/projects/${projectId}/work-items/${workItemId}`,
+    ),
+  );
+
+export const listMilestones = (
+  projectId: string,
+  query: ListQuery = {},
+): Promise<Page<Milestone>> =>
+  fetchPage(`/api/v1/projects/${projectId}/milestones`, query, parseMilestone);
+
+export const getMilestone = async (projectId: string, milestoneId: string): Promise<Milestone> =>
+  parseMilestone(
+    await projectManagementClient!.get<unknown>(
+      `/api/v1/projects/${projectId}/milestones/${milestoneId}`,
+    ),
   );

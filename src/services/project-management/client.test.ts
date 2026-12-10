@@ -150,4 +150,129 @@ describe('project-management client', () => {
     expect((error as ApiError).status).toBe(403);
     expect((error as ApiError).traceId).toBe('corr-42');
   });
+
+  const projectFixture = {
+    id: 'p1',
+    organizationId: 'o1',
+    creatorUserId: 'u1',
+    name: 'Refonte ASPEN',
+    description: null,
+    status: 'ACTIVE',
+    startDate: '2026-01-01',
+    endDate: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+
+  const workItemFixture = {
+    id: 'w1',
+    projectId: 'p1',
+    parentId: null,
+    type: 'TASK',
+    name: 'Conception',
+    description: null,
+    duration: 5,
+    plannedStart: null,
+    plannedEnd: null,
+    status: 'TODO',
+    sortOrder: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+
+  it('listProjects appelle /api/v1/projects avec le Bearer', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(pageOf([projectFixture])));
+    const { listProjects } = await import('./client');
+
+    const page = await listProjects({ size: 10 });
+
+    expect(page.items).toEqual([projectFixture]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url.pathname).toBe('/api/v1/projects');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer pm-token');
+  });
+
+  it('getProject appelle /api/v1/projects/{id}', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(projectFixture));
+    const { getProject } = await import('./client');
+
+    const project = await getProject('p1');
+
+    expect(project.status).toBe('ACTIVE');
+    const [url] = fetchMock.mock.calls[0];
+    expect(url.pathname).toBe('/api/v1/projects/p1');
+  });
+
+  it('listProjectMembers appelle /projects/{id}/members', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        pageOf([
+          {
+            id: 'pm1',
+            projectId: 'p1',
+            userId: 'u2',
+            role: 'MANAGER',
+            status: 'ACTIVE',
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z',
+          },
+        ]),
+      ),
+    );
+    const { listProjectMembers } = await import('./client');
+
+    const page = await listProjectMembers('p1');
+
+    expect(page.items[0].role).toBe('MANAGER');
+    const [url] = fetchMock.mock.calls[0];
+    expect(url.pathname).toBe('/api/v1/projects/p1/members');
+  });
+
+  it('listWorkItems appelle le sous-chemin /work-items et rejette un type hors contrat', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([workItemFixture])));
+    const { listWorkItems } = await import('./client');
+
+    const page = await listWorkItems('p1');
+
+    expect(page.items[0].sortOrder).toBe(0);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url.pathname).toBe('/api/v1/projects/p1/work-items');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([{ ...workItemFixture, type: 'EPIC' }])));
+    await expect(listWorkItems('p1')).rejects.toThrow(/PM invalide/);
+  });
+
+  it('getWorkItem appelle /projects/{id}/work-items/{id}', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(workItemFixture));
+    const { getWorkItem } = await import('./client');
+
+    const item = await getWorkItem('p1', 'w1');
+
+    expect(item.type).toBe('TASK');
+    const [url] = fetchMock.mock.calls[0];
+    expect(url.pathname).toBe('/api/v1/projects/p1/work-items/w1');
+  });
+
+  it('listMilestones et getMilestone appellent les chemins de jalons', async () => {
+    const milestoneFixture = {
+      id: 'ms1',
+      projectId: 'p1',
+      workItemId: null,
+      name: 'Livraison v1',
+      date: '2026-03-01T00:00:00Z',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([milestoneFixture])));
+    const { listMilestones, getMilestone } = await import('./client');
+
+    const page = await listMilestones('p1');
+    expect(page.items[0].name).toBe('Livraison v1');
+    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/projects/p1/milestones');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(milestoneFixture));
+    const milestone = await getMilestone('p1', 'ms1');
+    expect(milestone.id).toBe('ms1');
+    expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/projects/p1/milestones/ms1');
+  });
 });
