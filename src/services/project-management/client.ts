@@ -343,3 +343,196 @@ export const getMilestone = async (projectId: string, milestoneId: string): Prom
       `/api/v1/projects/${projectId}/milestones/${milestoneId}`,
     ),
   );
+
+// --- Planification — PMS-PLAN-002..010 (lecture seule) ---
+/** Enum aligné sur `fr.ece.project_management_service.enums.CalendarScope` (valeurs fixées PRD). */
+export type CalendarScope = 'PROJECT' | 'TEAM' | 'RESOURCE';
+const CALENDAR_SCOPES: readonly CalendarScope[] = ['PROJECT', 'TEAM', 'RESOURCE'];
+
+/** Enum aligné sur `...enums.ConstraintType` (valeurs provisoires OQ-006). */
+export type ConstraintType =
+  | 'ASAP'
+  | 'ALAP'
+  | 'START_NO_EARLIER_THAN'
+  | 'START_NO_LATER_THAN'
+  | 'FINISH_NO_EARLIER_THAN'
+  | 'FINISH_NO_LATER_THAN';
+const CONSTRAINT_TYPES: readonly ConstraintType[] = [
+  'ASAP',
+  'ALAP',
+  'START_NO_EARLIER_THAN',
+  'START_NO_LATER_THAN',
+  'FINISH_NO_EARLIER_THAN',
+  'FINISH_NO_LATER_THAN',
+];
+
+/** Enum aligné sur `...enums.DependencyType` (valeurs fixées PRD). */
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
+const DEPENDENCY_TYPES: readonly DependencyType[] = ['FS', 'SS', 'FF', 'SF'];
+
+/** Enum aligné sur `...enums.BaselineStatus` (valeurs provisoires OQ-005). */
+export type BaselineStatus = 'DRAFT' | 'APPROVED';
+const BASELINE_STATUSES: readonly BaselineStatus[] = ['DRAFT', 'APPROVED'];
+
+/** DTO aligné sur `CalendarResponse` (`workingRules` est une carte libre côté backend). */
+export interface Calendar {
+  id: string;
+  projectId: string;
+  scope: CalendarScope;
+  scopeRefId?: string | null;
+  timezone: string;
+  workingRules?: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** DTO aligné sur `CalendarExceptionResponse`. */
+export interface CalendarException {
+  id: string;
+  calendarId: string;
+  periodStart: string;
+  periodEnd: string;
+  type: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** DTO aligné sur `ConstraintResponse` (`parameters` est une carte libre côté backend). */
+export interface Constraint {
+  id: string;
+  projectId: string;
+  workItemId: string;
+  type: ConstraintType;
+  constraintDate?: string | null;
+  parameters?: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** DTO aligné sur `DependencyResponse`. */
+export interface Dependency {
+  id: string;
+  projectId: string;
+  predecessorId: string;
+  successorId: string;
+  type: DependencyType;
+  lag?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** DTO aligné sur `BaselineResponse`. */
+export interface Baseline {
+  id: string;
+  projectId: string;
+  versionLabel: string;
+  referenceDate: string;
+  authorUserId: string;
+  status: BaselineStatus;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function parseCalendar(data: unknown): Calendar {
+  const record = asRecord(data, 'calendar');
+  requireString(record, 'id', 'calendar');
+  requireString(record, 'projectId', 'calendar');
+  requireEnum(record, 'scope', CALENDAR_SCOPES, 'calendar');
+  requireString(record, 'timezone', 'calendar');
+  return data as Calendar;
+}
+
+function parseCalendarException(data: unknown): CalendarException {
+  const record = asRecord(data, 'calendarException');
+  requireString(record, 'id', 'calendarException');
+  requireString(record, 'calendarId', 'calendarException');
+  requireString(record, 'type', 'calendarException');
+  return data as CalendarException;
+}
+
+function parseConstraint(data: unknown): Constraint {
+  const record = asRecord(data, 'constraint');
+  requireString(record, 'id', 'constraint');
+  requireString(record, 'projectId', 'constraint');
+  requireString(record, 'workItemId', 'constraint');
+  requireEnum(record, 'type', CONSTRAINT_TYPES, 'constraint');
+  return data as Constraint;
+}
+
+function parseDependency(data: unknown): Dependency {
+  const record = asRecord(data, 'dependency');
+  requireString(record, 'id', 'dependency');
+  requireString(record, 'projectId', 'dependency');
+  requireString(record, 'predecessorId', 'dependency');
+  requireString(record, 'successorId', 'dependency');
+  requireEnum(record, 'type', DEPENDENCY_TYPES, 'dependency');
+  return data as Dependency;
+}
+
+function parseBaseline(data: unknown): Baseline {
+  const record = asRecord(data, 'baseline');
+  requireString(record, 'id', 'baseline');
+  requireString(record, 'projectId', 'baseline');
+  requireString(record, 'versionLabel', 'baseline');
+  requireEnum(record, 'status', BASELINE_STATUSES, 'baseline');
+  requireNumber(record, 'itemCount', 'baseline');
+  return data as Baseline;
+}
+
+export const listCalendars = (projectId: string, query: ListQuery = {}): Promise<Page<Calendar>> =>
+  fetchPage(`/api/v1/projects/${projectId}/calendars`, query, parseCalendar);
+
+export const getCalendar = async (projectId: string, calendarId: string): Promise<Calendar> =>
+  parseCalendar(
+    await projectManagementClient!.get<unknown>(
+      `/api/v1/projects/${projectId}/calendars/${calendarId}`,
+    ),
+  );
+
+export const listCalendarExceptions = (
+  projectId: string,
+  calendarId: string,
+  query: ListQuery = {},
+): Promise<Page<CalendarException>> =>
+  fetchPage(
+    `/api/v1/projects/${projectId}/calendars/${calendarId}/exceptions`,
+    query,
+    parseCalendarException,
+  );
+
+export const listConstraints = (
+  projectId: string,
+  query: ListQuery = {},
+): Promise<Page<Constraint>> =>
+  fetchPage(`/api/v1/projects/${projectId}/constraints`, query, parseConstraint);
+
+export const getConstraint = async (projectId: string, constraintId: string): Promise<Constraint> =>
+  parseConstraint(
+    await projectManagementClient!.get<unknown>(
+      `/api/v1/projects/${projectId}/constraints/${constraintId}`,
+    ),
+  );
+
+export const listDependencies = (
+  projectId: string,
+  query: ListQuery = {},
+): Promise<Page<Dependency>> =>
+  fetchPage(`/api/v1/projects/${projectId}/dependencies`, query, parseDependency);
+
+export const getDependency = async (projectId: string, dependencyId: string): Promise<Dependency> =>
+  parseDependency(
+    await projectManagementClient!.get<unknown>(
+      `/api/v1/projects/${projectId}/dependencies/${dependencyId}`,
+    ),
+  );
+
+export const listBaselines = (projectId: string, query: ListQuery = {}): Promise<Page<Baseline>> =>
+  fetchPage(`/api/v1/projects/${projectId}/baselines`, query, parseBaseline);
+
+export const getBaseline = async (projectId: string, baselineId: string): Promise<Baseline> =>
+  parseBaseline(
+    await projectManagementClient!.get<unknown>(
+      `/api/v1/projects/${projectId}/baselines/${baselineId}`,
+    ),
+  );

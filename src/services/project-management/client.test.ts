@@ -275,4 +275,134 @@ describe('project-management client', () => {
     expect(milestone.id).toBe('ms1');
     expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/projects/p1/milestones/ms1');
   });
+
+  const calendarFixture = {
+    id: 'c1',
+    projectId: 'p1',
+    scope: 'PROJECT',
+    scopeRefId: null,
+    timezone: 'Europe/Paris',
+    workingRules: { mon: true },
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+
+  it('listCalendars et getCalendar appellent les chemins de calendriers', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([calendarFixture])));
+    const { listCalendars, getCalendar } = await import('./client');
+
+    const page = await listCalendars('p1');
+    expect(page.items[0].scope).toBe('PROJECT');
+    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/projects/p1/calendars');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(calendarFixture));
+    const calendar = await getCalendar('p1', 'c1');
+    expect(calendar.timezone).toBe('Europe/Paris');
+    expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/projects/p1/calendars/c1');
+  });
+
+  it('listCalendars rejette une portée hors contrat', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(pageOf([{ id: 'c1', projectId: 'p1', scope: 'GLOBAL', timezone: 'UTC' }])),
+    );
+    const { listCalendars } = await import('./client');
+
+    await expect(listCalendars('p1')).rejects.toThrow(/PM invalide/);
+  });
+
+  it('listCalendarExceptions appelle le sous-chemin /exceptions', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        pageOf([
+          {
+            id: 'e1',
+            calendarId: 'c1',
+            periodStart: '2026-05-01T00:00:00Z',
+            periodEnd: '2026-05-02T00:00:00Z',
+            type: 'HOLIDAY',
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z',
+          },
+        ]),
+      ),
+    );
+    const { listCalendarExceptions } = await import('./client');
+
+    const page = await listCalendarExceptions('p1', 'c1');
+    expect(page.items[0].type).toBe('HOLIDAY');
+    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/projects/p1/calendars/c1/exceptions');
+  });
+
+  it('listConstraints et getConstraint appellent les chemins de contraintes', async () => {
+    const constraintFixture = {
+      id: 'k1',
+      projectId: 'p1',
+      workItemId: 'w1',
+      type: 'ASAP',
+      constraintDate: null,
+      parameters: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([constraintFixture])));
+    const { listConstraints, getConstraint } = await import('./client');
+
+    const page = await listConstraints('p1');
+    expect(page.items[0].type).toBe('ASAP');
+    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/projects/p1/constraints');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(constraintFixture));
+    await getConstraint('p1', 'k1');
+    expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/projects/p1/constraints/k1');
+  });
+
+  it('listDependencies / getDependency : chemins et rejet d’un type hors contrat', async () => {
+    const dependencyFixture = {
+      id: 'd1',
+      projectId: 'p1',
+      predecessorId: 'w1',
+      successorId: 'w2',
+      type: 'FS',
+      lag: 0,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([dependencyFixture])));
+    const { listDependencies, getDependency } = await import('./client');
+
+    const page = await listDependencies('p1');
+    expect(page.items[0].type).toBe('FS');
+    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/projects/p1/dependencies');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(dependencyFixture));
+    await getDependency('p1', 'd1');
+    expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/projects/p1/dependencies/d1');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([{ ...dependencyFixture, type: 'XX' }])));
+    await expect(listDependencies('p1')).rejects.toThrow(/PM invalide/);
+  });
+
+  it('listBaselines et getBaseline appellent les chemins de baselines', async () => {
+    const baselineFixture = {
+      id: 'b1',
+      projectId: 'p1',
+      versionLabel: 'v1',
+      referenceDate: '2026-01-01T00:00:00Z',
+      authorUserId: 'u1',
+      status: 'DRAFT',
+      itemCount: 3,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(pageOf([baselineFixture])));
+    const { listBaselines, getBaseline } = await import('./client');
+
+    const page = await listBaselines('p1');
+    expect(page.items[0].itemCount).toBe(3);
+    expect(fetchMock.mock.calls[0][0].pathname).toBe('/api/v1/projects/p1/baselines');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(baselineFixture));
+    await getBaseline('p1', 'b1');
+    expect(fetchMock.mock.calls[1][0].pathname).toBe('/api/v1/projects/p1/baselines/b1');
+  });
 });
