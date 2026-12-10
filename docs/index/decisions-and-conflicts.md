@@ -141,6 +141,15 @@ Hiérarchie de résolution : **1. PRD (§18.1)** > **2. Guide sécurité** > **3
   - **Clients, audience et port conservés** (`aspen-frontend`/`aspen-api`, port 5005) — cohérents avec OPEN-04 ; le nommage clients/ports du guide est un `[HYPOTHÈSE À VALIDER]` qui exigerait une coordination backend et ne doit pas être appliqué sans arbitrage.
   - **Google IdP** : entrée `identityProviders[google]` ajoutée au realm (identifiants Google à remplacer) ; frontend `loginWithIdp('google')` + bouton gated `VITE_OIDC_GOOGLE_ENABLED` (AUR-013, KC-F-012).
   - **Scope OIDC** `openid profile email` et **renouvellement silencieux** (`onTokenExpired`) ajoutés à `keycloak.init`.
+- **Constat de validation E2E (2026-12-10)** : un **second Keycloak** (projet voisin `Desktop\aspen-keycloack`) écoute déjà sur **:8080** avec le client **`frontend-react`** et les **Direct Access Grants désactivés**. Cela **confirme la nécessité d'arbitrer** le nommage client et de figer un port unique (le `:8080` du dépôt est en conflit). Pour valider sans écraser ce projet, les E2E ont été exécutés contre le realm **de ce dépôt** dans un conteneur jetable sur **:8081** (résultat : 6/6 verts) — aucune modification du projet voisin.
+
+### C-15 — Connexion classique par grant `password` : écart assumé à AUR-011 / SEC §5.2
+
+- **Conflit** : AUR-011 (« Login = OIDC Authorization Code + PKCE », critère « Aucun mot de passe collecté par le frontend ASPEN »), AGENTS 3 et guide SEC §5.2 interdisent au frontend de collecter un mot de passe. Le PRD-KC (D1, §6.1) demande au contraire un flux de connexion classique e-mail/mot de passe.
+- **Arbitrage utilisateur** (QCM ÉTAPE 1, option « Implémenter le grant password (D1) ») : le grant `password` (Direct Access Grants) est **retenu** ; le frontend collecte donc l'e-mail et le mot de passe.
+- **Mise en œuvre** : `directAccessGrantsEnabled: true` sur le client `aspen-frontend` du realm ; `src/auth/password-grant.ts` (`requestPasswordToken`/`refreshPasswordToken`/`revokePasswordSession`) ; sessions classiques **en mémoire uniquement** (jamais persistées) ; mot de passe transmis puis oublié (jamais en état, jamais journalisé — SEC-40).
+- **Écart consigné** : AUR-011 est rétrogradée à `partiel` (le critère « aucun mot de passe collecté » n'est plus satisfait). La hiérarchie PRD > SEC est tranchée en faveur du PRD-KC après validation explicite ; **à réévaluer** si la politique de sécurité l'exige (retour au seul flux OIDC = simple retrait du formulaire).
+- **Renouvellement/expiration** : une session classique expirée purge l'état et renvoie au formulaire (`/login`) **sans** redirection SSO, y compris lorsque le refresh a déjà été consommé (mode d'authentification suivi séparément de la session — `authMode`).
 
 ## b) Points à arbitrer du PRD §18.2 — reformulés en questions fermées
 

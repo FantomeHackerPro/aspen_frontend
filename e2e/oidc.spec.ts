@@ -29,7 +29,7 @@ test('login OIDC complet : /app → Keycloak → callback → /app', async ({ pa
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
 
-  await page.getByRole('button', { name: /se connecter/i }).click();
+  await page.getByRole('button', { name: 'Se connecter avec Keycloak', exact: true }).click();
   await page.waitForURL('**/realms/aspen/protocol/openid-connect/auth**');
 
   await page.locator('input[name="username"]').fill(KC_USER);
@@ -41,10 +41,21 @@ test('login OIDC complet : /app → Keycloak → callback → /app', async ({ pa
   await expect(page).not.toHaveURL(/\/login/);
 });
 
+test('login classique (grant password) : /login → /app', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel(/email/i).fill(KC_USER);
+  await page.getByLabel(/mot de passe/i).fill(KC_PASS);
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+
+  // Direct Access Grants → session en mémoire → espace authentifié.
+  await page.waitForURL(/localhost:\d+\/app/, { timeout: 30_000 });
+  await expect(page).not.toHaveURL(/\/login/);
+});
+
 test('logout OIDC : session terminée côté Keycloak puis retour /login', async ({ page }) => {
   // Login programmatique via le parcours UI.
   await page.goto('/login');
-  await page.getByRole('button', { name: /se connecter/i }).click();
+  await page.getByRole('button', { name: 'Se connecter avec Keycloak', exact: true }).click();
   await page.waitForURL('**/realms/aspen/protocol/openid-connect/auth**');
   await page.locator('input[name="username"]').fill(KC_USER);
   await page.locator('input[name="password"]').fill(KC_PASS);

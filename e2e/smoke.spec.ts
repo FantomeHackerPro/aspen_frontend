@@ -6,7 +6,9 @@ import { expect, test } from '@playwright/test';
 test('la page de login affiche le déclencheur OIDC', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /se connecter/i })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Se connecter avec Keycloak', exact: true }),
+  ).toBeVisible();
 });
 
 test('une route protégée redirige vers /login sans session', async ({ page }) => {
