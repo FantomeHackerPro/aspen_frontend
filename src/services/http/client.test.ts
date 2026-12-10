@@ -119,4 +119,77 @@ describe('HttpClient', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('sérialise les params tableaux en clés répétées', async () => {
+    fetchMock.mockResolvedValue(jsonResponse([]));
+    const client = createHttpClient('https://api.example.com');
+
+    await client.get('/things', { params: { tag: ['a', 'b'], page: 1 } });
+
+    const [url] = fetchMock.mock.calls[0];
+    expect(url.searchParams.getAll('tag')).toEqual(['a', 'b']);
+    expect(url.searchParams.get('page')).toBe('1');
+  });
+
+  it('normalise le format d\u2019erreur Identity (traceId + details)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        {
+          timestamp: '2026-01-01T00:00:00Z',
+          status: 400,
+          code: 'IDENTITY_INVALID',
+          message: 'corps invalide',
+          path: '/things',
+          traceId: 'trace-1',
+        },
+        400,
+      ),
+    );
+    const client = createHttpClient('https://api.example.com');
+
+    const error = (await client.get('/things').catch((e: unknown) => e)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.isBadRequest).toBe(true);
+    expect(error.code).toBe('IDENTITY_INVALID');
+    expect(error.message).toBe('corps invalide');
+    expect(error.traceId).toBe('trace-1');
+  });
+
+  it('normalise le format d\u2019erreur Project Management (correlationId + details)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        {
+          code: 'PM_VALIDATION',
+          message: 'champs invalides',
+          correlationId: 'corr-1',
+          timestamp: '2026-01-01T00:00:00Z',
+          path: '/things',
+          details: [{ field: 'name', issue: 'obligatoire' }],
+        },
+        422,
+      ),
+    );
+    const client = createHttpClient('https://api.example.com');
+
+    const error = (await client.get('/things').catch((e: unknown) => e)) as ApiError;
+
+    expect(error.isValidationError).toBe(true);
+    expect(error.code).toBe('PM_VALIDATION');
+    expect(error.traceId).toBe('corr-1');
+    expect(error.details).toEqual([{ field: 'name', issue: 'obligatoire' }]);
+  });
+
+  it('expose le corps d\u2019erreur brut et l\u2019identifiant client de corrélation', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ code: 'X', message: 'boom' }, 500));
+    const client = createHttpClient('https://api.example.com');
+
+    const error = (await client
+      .get('/things', { correlationId: 'client-corr' })
+      .catch((e: unknown) => e)) as ApiError;
+
+    expect(error.isServerError).toBe(true);
+    expect(error.correlationId).toBe('client-corr');
+    expect(error.data).toEqual({ code: 'X', message: 'boom' });
+  });
 });

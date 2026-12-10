@@ -72,7 +72,7 @@ describe('AccessRequest', () => {
   });
 
   it('affiche le motif de blocage via ?reason=', () => {
-    renderPage('/access-request?reason=suspended');
+    renderPage('/access-request?reason=SUSPENDED');
     expect(screen.getByText(/votre compte est suspendu/i)).toBeInTheDocument();
   });
 });

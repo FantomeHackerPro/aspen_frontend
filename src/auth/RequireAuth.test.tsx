@@ -60,7 +60,7 @@ describe('RequireAuth', () => {
     expect(sessionStorage.getItem('aspen.auth.returnTo')).toBe('/app');
   });
 
-  it.each(['pending', 'rejected', 'suspended', 'disabled', 'provisioning_failed'] as const)(
+  it.each(['PENDING_VERIFICATION', 'SUSPENDED', 'DISABLED', 'DELETED', 'ANONYMIZED'] as const)(
     'redirige vers /access-request si compte %s',
     (status) => {
       authState.status = 'authenticated';
@@ -70,13 +70,10 @@ describe('RequireAuth', () => {
     },
   );
 
-  it.each(['approved', 'active', 'unknown'] as const)(
-    'affiche le contenu si compte %s',
-    (status) => {
-      authState.status = 'authenticated';
-      authState.accountStatus = status;
-      renderGuard();
-      expect(screen.getByText('Contenu protégé')).toBeInTheDocument();
-    },
-  );
+  it.each(['ACTIVE', 'unknown'] as const)('affiche le contenu si compte %s', (status) => {
+    authState.status = 'authenticated';
+    authState.accountStatus = status;
+    renderGuard();
+    expect(screen.getByText('Contenu protégé')).toBeInTheDocument();
+  });
 });

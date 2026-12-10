@@ -46,20 +46,8 @@ vi.mock('keycloak-js', () => ({
   },
 }));
 
-// Grant password (connexion classique) : on mocke la couche réseau pour tester
-// uniquement l'unification des sessions dans le provider.
-const requestPasswordTokenMock = vi.hoisted(() => vi.fn());
-const refreshPasswordTokenMock = vi.hoisted(() => vi.fn());
-const revokePasswordSessionMock = vi.hoisted(() => vi.fn());
-
-vi.mock('auth/password-grant', () => ({
-  requestPasswordToken: requestPasswordTokenMock,
-  refreshPasswordToken: refreshPasswordTokenMock,
-  revokePasswordSession: revokePasswordSessionMock,
-}));
-
 vi.mock('auth/account', () => ({
-  fetchAccountStatus: vi.fn().mockResolvedValue('active'),
+  fetchAccountStatus: vi.fn().mockResolvedValue('ACTIVE'),
 }));
 
 const setup = async (withOidcEnv = true) => {
@@ -80,9 +68,6 @@ const setup = async (withOidcEnv = true) => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
-  requestPasswordTokenMock.mockReset();
-  refreshPasswordTokenMock.mockReset();
-  revokePasswordSessionMock.mockReset();
   mockKc.initResult = true;
   mockKc.token = 'access-token-1';
   mockKc.expired = false;
@@ -199,161 +184,21 @@ describe('AuthProvider', () => {
   });
 });
 
-// Session classique (Direct Access Grants) : vérifie l'unification avec le flux SSO.
-const classicSession = (
-  overrides: Partial<{
-    accessToken: string;
-    refreshToken: string;
-    expiresAt: number;
-  }> = {},
-) => ({
-  accessToken: 'classic-access',
-  refreshToken: 'classic-refresh',
-  expiresAt: Date.now() + 300_000,
-  claims: {
-    sub: 'user-classic',
-    preferred_username: 'demo',
-    name: 'Démo ASPEN',
-    email: 'demo@aspen.local',
-    realm_access: { roles: ['aspen_user'] },
-  },
-  ...overrides,
-});
-
-describe('AuthProvider — session classique (grant password)', () => {
-  const setupClassic = async () => {
-    mockKc.initResult = false; // aucune session SSO préexistante
-    return setup();
-  };
-
-  it('loginWithPassword authentifie et mappe l’utilisateur', async () => {
-    const { result } = await setupClassic();
+// Parcours unique (SSO OIDC) : un 401 du client HTTP déclenche une seule
+// reconnexion Keycloak, sans boucle (FE-BE-008).
+describe('AuthProvider — handler 401', () => {
+  it('un 401 relance la connexion Keycloak', async () => {
+    mockKc.initResult = false;
+    const { result } = await setup();
     await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockResolvedValueOnce(classicSession());
-    await act(async () => {
-      await result.current.loginWithPassword('demo@aspen.local', 'Demo1234!');
-    });
-
-    expect(requestPasswordTokenMock).toHaveBeenCalledWith('demo@aspen.local', 'Demo1234!');
-    expect(result.current.status).toBe('authenticated');
-    expect(result.current.user).toEqual({
-      id: 'user-classic',
-      username: 'demo',
-      name: 'Démo ASPEN',
-      email: 'demo@aspen.local',
-      roles: ['aspen_user'],
-    });
-    expect(result.current.accountStatus).toBe('active');
-  });
-
-  it('loginWithPassword propage l’erreur sans changer le statut', async () => {
-    const { AuthError } = await import('auth/types');
-    const { result } = await setupClassic();
-    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockRejectedValueOnce(new AuthError('INVALID_CREDENTIALS'));
-
-    await expect(result.current.loginWithPassword('demo', 'bad')).rejects.toBeInstanceOf(AuthError);
-    expect(result.current.status).toBe('unauthenticated');
-    expect(result.current.user).toBeNull();
-  });
-
-  it('getAccessToken renvoie l’access token classique sans refresh si valide', async () => {
-    const { result } = await setupClassic();
-    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockResolvedValueOnce(classicSession({ accessToken: 'classic-a' }));
-    await act(async () => {
-      await result.current.loginWithPassword('demo', 'x');
-    });
-
-    let token: string | null = null;
-    await act(async () => {
-      token = await result.current.getAccessToken();
-    });
-    expect(token).toBe('classic-a');
-    expect(refreshPasswordTokenMock).not.toHaveBeenCalled();
-    expect(mockKc.updateToken).not.toHaveBeenCalled();
-  });
-
-  it('getAccessToken rafraîchit la session classique proche de l’expiration', async () => {
-    const { result } = await setupClassic();
-    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockResolvedValueOnce(
-      classicSession({ accessToken: 'classic-old', expiresAt: Date.now() + 5_000 }),
-    );
-    await act(async () => {
-      await result.current.loginWithPassword('demo', 'x');
-    });
-
-    refreshPasswordTokenMock.mockResolvedValueOnce(
-      classicSession({ accessToken: 'classic-new', refreshToken: 'classic-refresh-2' }),
-    );
-    let token: string | null = null;
-    await act(async () => {
-      token = await result.current.getAccessToken();
-    });
-
-    expect(refreshPasswordTokenMock).toHaveBeenCalledWith('classic-refresh');
-    expect(token).toBe('classic-new');
-  });
-
-  it('getAccessToken retourne null si le refresh classique échoue', async () => {
-    const { result } = await setupClassic();
-    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockResolvedValueOnce(
-      classicSession({ expiresAt: Date.now() + 5_000 }),
-    );
-    await act(async () => {
-      await result.current.loginWithPassword('demo', 'x');
-    });
-
-    refreshPasswordTokenMock.mockRejectedValueOnce(new Error('refresh failed'));
-    let token: string | null = 'unset';
-    await act(async () => {
-      token = await result.current.getAccessToken();
-    });
-    expect(token).toBeNull();
-  });
-
-  it('logout d’une session classique révoque côté Keycloak sans redirection SSO', async () => {
-    const { result } = await setupClassic();
-    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockResolvedValueOnce(classicSession());
-    await act(async () => {
-      await result.current.loginWithPassword('demo', 'x');
-    });
-
-    act(() => {
-      result.current.logout();
-    });
-
-    expect(revokePasswordSessionMock).toHaveBeenCalledWith('classic-refresh');
-    expect(mockKc.logout).not.toHaveBeenCalled();
-    expect(result.current.status).toBe('unauthenticated');
-  });
-
-  it('401 sur session classique : retour au formulaire sans redirection Keycloak', async () => {
-    const { result } = await setupClassic();
-    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
-
-    requestPasswordTokenMock.mockResolvedValueOnce(classicSession());
-    await act(async () => {
-      await result.current.loginWithPassword('demo', 'x');
-    });
-    await waitFor(() => expect(result.current.status).toBe('authenticated'));
 
     const { notifyUnauthorized } = await import('services/http/token');
     act(() => {
       notifyUnauthorized();
     });
 
-    expect(result.current.status).toBe('unauthenticated');
-    expect(result.current.user).toBeNull();
-    expect(mockKc.login).not.toHaveBeenCalled();
+    expect(mockKc.login).toHaveBeenCalledWith({
+      redirectUri: `${window.location.origin}/auth/callback`,
+    });
   });
 });

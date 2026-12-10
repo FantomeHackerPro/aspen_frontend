@@ -10,12 +10,6 @@ import {
 import type { PropsWithChildren } from 'react';
 import { type AccountStatus, fetchAccountStatus } from 'auth/account';
 import { keycloak, oidcEnabled, oidcPostLogoutRedirectUri, oidcRedirectUri } from 'auth/keycloak';
-import {
-  type ClassicSession,
-  refreshPasswordToken,
-  requestPasswordToken,
-  revokePasswordSession,
-} from 'auth/password-grant';
 import type { AuthStatus } from 'auth/types';
 import { clearAuthReturnTo, markSessionExpired } from 'lib/auth-return-to';
 import { setAccessTokenProvider, setUnauthorizedHandler } from 'services/http';
@@ -38,8 +32,6 @@ interface AuthContextValue {
   login: () => void;
   /** Connexion via un fournisseur d'identité brokéré par Keycloak (ex. « google », AUR-013). */
   loginWithIdp: (idpHint: string) => void;
-  /** Connexion classique email/mot de passe via Direct Access Grants (PRD-KC D1/§6.1). */
-  loginWithPassword: (email: string, password: string) => Promise<void>;
   logout: () => void;
   getAccessToken: () => Promise<string | null>;
 }
@@ -81,13 +73,6 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [accountStatus, setAccountStatus] = useState<AccountStatus>('unknown');
   const initialized = useRef(false);
-  // Session classique (Direct Access Grants) gardée en mémoire uniquement (D4, SEC-18/28).
-  // Une ref évite les fermetures périmées dans getAccessToken/logout.
-  const classicSession = useRef<ClassicSession | null>(null);
-  // Mode d'authentification actif : permet au handler 401 de distinguer une session
-  // classique (retour formulaire) d'une session SSO (redirection Keycloak), même après
-  // l'échec d'un refresh qui a purgé la session classique.
-  const authMode = useRef<'sso' | 'classic' | null>(null);
 
   useEffect(() => {
     const kc = keycloak;
@@ -114,7 +99,6 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
           setStatus('unauthenticated');
           return;
         }
-        authMode.current = 'sso';
         setUser(toAuthUser(kc.tokenParsed));
         setStatus('authenticated');
         if (kc.token) {
@@ -136,49 +120,15 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
     void keycloak?.login({ redirectUri: oidcRedirectUri(), idpHint });
   }, []);
 
-  // Connexion classique : le mot de passe est transmis à Keycloak puis oublié —
-  // il n'est jamais conservé en état ni journalisé (règle AGENTS 3, SEC-40).
-  const loginWithPassword = useCallback(async (email: string, password: string) => {
-    const session = await requestPasswordToken(email, password);
-    classicSession.current = session;
-    authMode.current = 'classic';
-    setUser(toAuthUser(session.claims));
-    setStatus('authenticated');
-    setAccountStatus(await fetchAccountStatus(session.accessToken));
-  }, []);
-
   const logout = useCallback(() => {
-    const session = classicSession.current;
-    classicSession.current = null;
-    authMode.current = null;
     setUser(null);
     setAccountStatus('unknown');
     setStatus('unauthenticated');
     clearAuthReturnTo();
-    if (session) {
-      // Session classique : révocation serveur best-effort, sans redirection SSO (PRD-KC §6.5).
-      void revokePasswordSession(session.refreshToken);
-      return;
-    }
     void keycloak?.logout({ redirectUri: oidcPostLogoutRedirectUri() });
   }, []);
 
   const getAccessToken = useCallback(async () => {
-    const session = classicSession.current;
-    if (session) {
-      // Refresh proactive si l'access token expire dans moins de 30 s (PRD-KC §6.3).
-      if (session.expiresAt - Date.now() < 30_000) {
-        try {
-          const renewed = await refreshPasswordToken(session.refreshToken);
-          classicSession.current = renewed;
-          return renewed.accessToken;
-        } catch {
-          classicSession.current = null;
-          return null;
-        }
-      }
-      return session.accessToken;
-    }
     if (!keycloak) return null;
     try {
       if (keycloak.isTokenExpired(5)) {
@@ -194,17 +144,9 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
   useEffect(() => {
     setAccessTokenProvider(getAccessToken);
     setUnauthorizedHandler(() => {
+      // Un seul parcours d'authentification (SSO OIDC) : un 401 déclenche une
+      // reconnexion unique via Keycloak, sans boucle (FE-BE-008, guide §5.3).
       markSessionExpired();
-      const mode = authMode.current;
-      authMode.current = null;
-      classicSession.current = null;
-      if (mode === 'classic') {
-        // Session classique expirée : retour au formulaire, pas de redirection SSO Keycloak.
-        setUser(null);
-        setAccountStatus('unknown');
-        setStatus('unauthenticated');
-        return;
-      }
       void keycloak?.login({ redirectUri: oidcRedirectUri() });
     });
   }, [getAccessToken]);
@@ -216,11 +158,10 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
       accountStatus,
       login,
       loginWithIdp,
-      loginWithPassword,
       logout,
       getAccessToken,
     }),
-    [status, user, accountStatus, login, loginWithIdp, loginWithPassword, logout, getAccessToken],
+    [status, user, accountStatus, login, loginWithIdp, logout, getAccessToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

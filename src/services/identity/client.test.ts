@@ -13,6 +13,21 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json' },
   });
 
+const identityFixture = {
+  id: 'u1',
+  email: 'demo@aspen.dev',
+  pendingEmail: null,
+  emailVerified: true,
+  firstName: 'Demo',
+  lastName: 'User',
+  phoneNumber: null,
+  status: 'ACTIVE',
+  accountType: 'STANDARD',
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  operationId: null,
+};
+
 describe('identity client', () => {
   beforeEach(() => {
     fetchMock.mockReset();
@@ -29,33 +44,37 @@ describe('identity client', () => {
     expect(mod.identityClient).not.toBeNull();
   });
 
-  it('getAccountStatus appelle /account/status avec Bearer', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ status: 'approved' }));
-    const { getAccountStatus } = await import('./client');
+  it('getMyIdentity appelle /api/v1/identities/me avec Bearer', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(identityFixture));
+    const { getMyIdentity } = await import('./client');
 
-    const result = await getAccountStatus();
+    const result = await getMyIdentity();
 
-    expect(result.status).toBe('approved');
+    expect(result.email).toBe('demo@aspen.dev');
+    expect(result.status).toBe('ACTIVE');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url.toString()).toBe('https://identity.example.com/account/status');
+    expect(url.toString()).toBe('https://identity.example.com/api/v1/identities/me');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer id-token');
   });
 
-  it('getMyProfile appelle /me/profile', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ id: 'u1', email: 'demo@aspen.dev' }));
-    const { getMyProfile } = await import('./client');
+  it('getMyIdentity rejette une réponse hors contrat', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: 'u1' }));
+    const { getMyIdentity } = await import('./client');
 
-    const result = await getMyProfile();
-
-    expect(result.email).toBe('demo@aspen.dev');
-    const [url] = fetchMock.mock.calls[0];
-    expect(url.toString()).toBe('https://identity.example.com/me/profile');
+    await expect(getMyIdentity()).rejects.toThrow(/Identity invalide/);
   });
 
   it('propage ApiError sur erreur HTTP', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ message: 'boom' }, 500));
-    const { getAccountStatus } = await import('./client');
+    const { getMyIdentity } = await import('./client');
 
-    await expect(getAccountStatus()).rejects.toBeInstanceOf(ApiError);
+    await expect(getMyIdentity()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('submitAccessRequest signale le contrat non confirmé (OI-7)', async () => {
+    const { submitAccessRequest } = await import('./client');
+
+    await expect(submitAccessRequest({ email: 'demo@aspen.dev' })).rejects.toThrow(/non confirmé/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

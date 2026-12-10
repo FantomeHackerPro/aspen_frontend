@@ -2,41 +2,42 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchAccountStatus, isAccountBlocked } from './account';
 import type { AccountStatus } from './account';
 
-const getMock = vi.hoisted(() => vi.fn());
+const getMyIdentityMock = vi.hoisted(() => vi.fn());
 
 vi.mock('services/identity/client', () => ({
-  identityClient: { get: getMock },
+  identityClient: {},
+  getMyIdentity: getMyIdentityMock,
 }));
 
 describe('isAccountBlocked', () => {
-  it.each<AccountStatus>(['pending', 'rejected', 'suspended', 'disabled', 'provisioning_failed'])(
-    'bloque le statut %s',
-    (status) => {
-      expect(isAccountBlocked(status)).toBe(true);
-    },
-  );
+  it.each<AccountStatus>([
+    'PENDING_VERIFICATION',
+    'SUSPENDED',
+    'DISABLED',
+    'DELETED',
+    'ANONYMIZED',
+  ])('bloque le statut %s', (status) => {
+    expect(isAccountBlocked(status)).toBe(true);
+  });
 
-  it.each<AccountStatus>(['approved', 'active', 'unknown'])(
-    'laisse passer le statut %s',
-    (status) => {
-      expect(isAccountBlocked(status)).toBe(false);
-    },
-  );
+  it.each<AccountStatus>(['ACTIVE', 'unknown'])('laisse passer le statut %s', (status) => {
+    expect(isAccountBlocked(status)).toBe(false);
+  });
 });
 
 describe('fetchAccountStatus', () => {
   beforeEach(() => {
-    getMock.mockReset();
+    getMyIdentityMock.mockReset();
   });
 
-  it('retourne le statut fourni par Identity', async () => {
-    getMock.mockResolvedValue({ status: 'suspended' });
-    await expect(fetchAccountStatus('tok')).resolves.toBe('suspended');
-    expect(getMock).toHaveBeenCalledWith('/account/status');
+  it('retourne le statut fourni par Identity (identities/me)', async () => {
+    getMyIdentityMock.mockResolvedValue({ status: 'SUSPENDED' });
+    await expect(fetchAccountStatus('tok')).resolves.toBe('SUSPENDED');
+    expect(getMyIdentityMock).toHaveBeenCalledOnce();
   });
 
   it('retourne unknown si Identity est injoignable', async () => {
-    getMock.mockRejectedValue(new Error('network'));
+    getMyIdentityMock.mockRejectedValue(new Error('network'));
     await expect(fetchAccountStatus('tok')).resolves.toBe('unknown');
   });
 });

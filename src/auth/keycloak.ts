@@ -24,13 +24,6 @@ const oidcConfig = (() => {
 
 export const keycloak: Keycloak | null = oidcConfig ? new Keycloak(oidcConfig) : null;
 
-// Base des endpoints OIDC du realm, ex. http://localhost:8080/realms/aspen/protocol/openid-connect
-// (utilisée par la connexion classique, PRD-KC §6.1/§6.5).
-export const oidcBaseUrl = (): string | null =>
-  oidcConfig ? `${oidcConfig.url}/realms/${oidcConfig.realm}/protocol/openid-connect` : null;
-
-export const oidcClientId: string | null = oidcConfig?.clientId ?? null;
-
 export const oidcRedirectUri = () =>
   (import.meta.env.VITE_OIDC_REDIRECT_URI as string | undefined) ||
   `${window.location.origin}/auth/callback`;

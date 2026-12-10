@@ -8,12 +8,14 @@ import { submitAccessRequest } from 'services/identity/client';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Clés alignées sur l'enum `AccountStatus` d'Identity Service (cf. RequireAuth
+// qui propage `accountStatus` via ?reason=).
 const BLOCKED_REASONS: Record<string, string> = {
-  pending: 'votre compte est en attente de validation',
-  rejected: 'votre demande d\u2019accès a été refusée',
-  suspended: 'votre compte est suspendu',
-  disabled: 'votre compte est désactivé',
-  provisioning_failed: 'la création de votre compte a échoué',
+  PENDING_VERIFICATION: 'votre compte est en attente de vérification',
+  SUSPENDED: 'votre compte est suspendu',
+  DISABLED: 'votre compte est désactivé',
+  DELETED: 'votre compte a été supprimé',
+  ANONYMIZED: 'votre compte a été anonymisé',
 };
 
 type SubmitState = 'idle' | 'loading' | 'success' | 'error';
