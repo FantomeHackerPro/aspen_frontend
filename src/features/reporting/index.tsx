@@ -1,11 +1,5 @@
-import ModulePlaceholder from 'components/common/ModulePlaceholder';
+import ReportsPage from './ReportsPage';
 
-const ReportsPage = () => (
-  <ModulePlaceholder
-    icon="material-symbols:bar-chart-rounded"
-    title="Rapports"
-    description="Tableaux de bord et rapports d'avancement — Project Management Service."
-  />
-);
+export { ReportsPage };
 
 export default ReportsPage;

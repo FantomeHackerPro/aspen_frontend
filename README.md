@@ -16,12 +16,6 @@ cp .env.example .env   # adapter si besoin — voir ci-dessous
 npm run dev            # http://localhost:5005
 ```
 
-### Environnement local complet (Keycloak)
-
-```bash
-docker compose up -d keycloak
-```
-
 Le realm `aspen` est importé automatiquement depuis `keycloak/aspen-realm.json` (H2 embarqué — **volatil**, réimporté à chaque démarrage).
 
 Comptes de test :
@@ -43,7 +37,7 @@ Console admin Keycloak : `http://localhost:8080/admin` — `admin` / `admin`.
 | `VITE_OIDC_POST_LOGOUT_REDIRECT_URI`                                                      | Redirection post-logout (défaut `<origin>/login`)                                                  |
 | `VITE_OIDC_REALM`                                                                         | Nom du realm si l'issuer n'est pas standard                                                        |
 | `VITE_DISABLE_AUTH=true`                                                                  | **Dev uniquement** — coupe OIDC pour parcourir l'UI sans Keycloak. Jamais en production.           |
-| `VITE_IDENTITY_API_BASE_URL` / `VITE_SECURITY_API_BASE_URL` / `VITE_PROJECT_API_BASE_URL` | Base URLs des microservices (stub « contrat à confirmer » tant que les OpenAPI ne sont pas livrés) |
+| `VITE_IDENTITY_API_BASE_URL` / `VITE_PROJECT_API_BASE_URL` | Base URLs des microservices (stub « contrat à confirmer » tant que les OpenAPI ne sont pas livrés) |
 
 ## Commandes
 
@@ -72,7 +66,7 @@ src/
   auth/            # config Keycloak, RequireAuth, statut compte
   providers/       # AuthProvider (session OIDC, tokens en mémoire)
   services/http/   # client fetch typé (Bearer, corrélation, timeouts, erreurs)
-  services/{identity,security,project-management}/  # clients par microservice (stubs contrat)
+  services/{identity,project-management}/  # clients par microservice (PM : contrat OpenAPI confirmé)
   features/        # écrans métier par domaine (en cours de livraison)
   routes/          # paths, sitemap, router (public /app/* gardé par RequireAuth)
   lib/auth-return-to.ts  # retour post-login + drapeau session expirée (sessionStorage)

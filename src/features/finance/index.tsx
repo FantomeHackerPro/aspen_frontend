@@ -1,15 +1,5 @@
-import { useParams } from 'react-router';
-import ModulePlaceholder from 'components/common/ModulePlaceholder';
+import FinancePage from './FinancePage';
 
-const FinancePage = () => {
-  const { projectId } = useParams();
-  return (
-    <ModulePlaceholder
-      icon="material-symbols:account-balance-outline"
-      title="Finances"
-      description={`Budgets, coûts et indicateurs financiers du projet${projectId ? ` #${projectId}` : ''}.`}
-    />
-  );
-};
+export { FinancePage };
 
 export default FinancePage;

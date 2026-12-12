@@ -1,19 +1,7 @@
-import ModulePlaceholder from 'components/common/ModulePlaceholder';
+import PreferencesPage from './PreferencesPage';
+import ProfessionalPage from './ProfessionalPage';
+import ProfilePage from './ProfilePage';
 
-export const ProfilePage = () => (
-  <ModulePlaceholder
-    icon="material-symbols:account-circle-outline"
-    title="Profil"
-    description="Informations du compte ASPEN issues de l'Identity Service."
-  />
-);
-
-export const PreferencesPage = () => (
-  <ModulePlaceholder
-    icon="material-symbols:tune"
-    title="Préférences"
-    description="Préférences d'affichage et paramètres utilisateur."
-  />
-);
+export { PreferencesPage, ProfessionalPage, ProfilePage };
 
 export default ProfilePage;

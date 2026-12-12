@@ -19,6 +19,5 @@ interface ImportMetaEnv {
 
   // APIs backend
   readonly VITE_IDENTITY_API_BASE_URL?: string;
-  readonly VITE_SECURITY_API_BASE_URL?: string;
   readonly VITE_PROJECT_API_BASE_URL?: string;
 }

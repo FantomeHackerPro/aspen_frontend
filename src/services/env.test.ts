@@ -4,7 +4,6 @@ import { resolveConfig } from './env';
 const source = (overrides: Partial<Record<string, string>> = {}) =>
   ({
     VITE_IDENTITY_API_BASE_URL: undefined,
-    VITE_SECURITY_API_BASE_URL: undefined,
     VITE_PROJECT_API_BASE_URL: undefined,
     ...overrides,
   }) as unknown as ImportMetaEnv;
@@ -14,14 +13,12 @@ describe('resolveConfig', () => {
     const { endpoints, issues } = resolveConfig(
       source({
         VITE_IDENTITY_API_BASE_URL: 'http://localhost:8080',
-        VITE_SECURITY_API_BASE_URL: 'http://localhost:8081',
         VITE_PROJECT_API_BASE_URL: 'https://api.example.com',
       }),
     );
 
     expect(endpoints).toEqual({
       identity: 'http://localhost:8080',
-      security: 'http://localhost:8081',
       projectManagement: 'https://api.example.com',
     });
     expect(issues).toHaveLength(0);
@@ -39,9 +36,8 @@ describe('resolveConfig', () => {
   });
 
   it('ignore les variables absentes ou vides', () => {
-    const { endpoints, issues } = resolveConfig(source({ VITE_SECURITY_API_BASE_URL: '   ' }));
+    const { endpoints, issues } = resolveConfig(source());
     expect(endpoints.identity).toBeUndefined();
-    expect(endpoints.security).toBeUndefined();
     expect(issues).toHaveLength(0);
   });
 

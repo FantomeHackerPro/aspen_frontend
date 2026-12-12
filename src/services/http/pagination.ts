@@ -1,7 +1,7 @@
 /**
  * Normalisation de pagination (OI-6). Les trois backends ne renvoient pas la même
  * enveloppe :
- * - Identity / Security : `{ content, page, size, totalElements, totalPages }`
+ * - Identity : `{ content, page, size, totalElements, totalPages }`
  * - Project Management   : enveloppe Spring avec `number/first/last` en plus
  * Certains endpoints peuvent aussi renvoyer un tableau brut ; `normalizePage`
  * ramène toutes ces formes vers un unique type `Page<T>`.

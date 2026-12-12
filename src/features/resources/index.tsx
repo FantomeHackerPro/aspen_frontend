@@ -1,15 +1,5 @@
-import { useParams } from 'react-router';
-import ModulePlaceholder from 'components/common/ModulePlaceholder';
+import ResourcesPage from './ResourcesPage';
 
-const ResourcesPage = () => {
-  const { projectId } = useParams();
-  return (
-    <ModulePlaceholder
-      icon="material-symbols:group-outline"
-      title="Ressources"
-      description={`Ressources, affectations et disponibilités du projet${projectId ? ` #${projectId}` : ''}.`}
-    />
-  );
-};
+export { ResourcesPage };
 
 export default ResourcesPage;

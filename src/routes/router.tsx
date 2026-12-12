@@ -25,6 +25,9 @@ const ProfilePage = lazy(() => import('features/identity'));
 const PreferencesPage = lazy(() =>
   import('features/identity').then((m) => ({ default: m.PreferencesPage })),
 );
+const ProfessionalPage = lazy(() =>
+  import('features/identity').then((m) => ({ default: m.ProfessionalPage })),
+);
 const OrganizationsPage = lazy(() => import('features/organizations'));
 const OrganizationDetailPage = lazy(() =>
   import('features/organizations').then((m) => ({ default: m.OrganizationDetailPage })),
@@ -111,6 +114,7 @@ export const routes: RouteObject[] = [
           },
           // Domaines métier (PRD §7) — écrans « contrat à confirmer » en attendant les OpenAPI.
           { path: 'profile', element: <ProfilePage /> },
+          { path: 'profile/professional', element: <ProfessionalPage /> },
           { path: 'preferences', element: <PreferencesPage /> },
           { path: 'organizations', element: <OrganizationsPage /> },
           { path: 'organizations/:id', element: <OrganizationDetailPage /> },

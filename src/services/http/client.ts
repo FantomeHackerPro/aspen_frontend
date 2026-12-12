@@ -20,6 +20,8 @@ export interface HttpClient {
   put<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   patch<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   delete<T>(path: string, options?: RequestOptions): Promise<T>;
+  /** Téléchargement binaire (exports PDF/CSV…) — réponse non JSON. */
+  getBlob(path: string, options?: RequestOptions): Promise<Blob>;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -64,7 +66,7 @@ async function parseErrorBody(response: Response): Promise<unknown> {
 }
 
 // Mappe les deux formats d'erreur backend vers une forme unifiée :
-// `traceId` (Identity/Security) et `correlationId` (PM) désignent le même identifiant
+// `traceId` (Identity) et `correlationId` (PM) désignent le même identifiant
 // de corrélation backend ; on le conserve dans `ApiError.traceId` sans jamais l'afficher
 // (FE-BE-007). L'identifiant émis par le client reste dans `ApiError.correlationId`.
 function extractErrorInfo(data: unknown): ErrorInfo {
@@ -115,6 +117,10 @@ export class HttpClientImpl implements HttpClient {
     return this.request<T>('DELETE', path, options);
   }
 
+  getBlob(path: string, options: RequestOptions = {}) {
+    return this.sendBlob('GET', path, options);
+  }
+
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const correlationId = options.correlationId ?? crypto.randomUUID();
     const retries = Math.min(options.retries ?? 0, MAX_RETRIES);
@@ -138,6 +144,31 @@ export class HttpClientImpl implements HttpClient {
     path: string,
     options: RequestOptions & { correlationId: string },
   ): Promise<T> {
+    const response = await this.execute(method, path, options);
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    if (contentType.includes('application/json')) {
+      return (await response.json()) as T;
+    }
+    return (await response.text()) as T;
+  }
+
+  private async sendBlob(method: string, path: string, options: RequestOptions): Promise<Blob> {
+    const correlationId = options.correlationId ?? crypto.randomUUID();
+    const response = await this.execute(method, path, { ...options, correlationId });
+    return response.blob();
+  }
+
+  /** Exécute la requête et renvoie la `Response` si le statut est OK ; jette sinon. */
+  private async execute(
+    method: string,
+    path: string,
+    options: RequestOptions & { correlationId: string },
+  ): Promise<Response> {
     const { correlationId } = options;
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -194,15 +225,7 @@ export class HttpClientImpl implements HttpClient {
       );
     }
 
-    if (response.status === 204) {
-      return undefined as T;
-    }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as T;
-    }
-    return (await response.text()) as T;
+    return response;
   }
 }
 

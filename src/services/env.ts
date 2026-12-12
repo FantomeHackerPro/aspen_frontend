@@ -4,7 +4,6 @@
 
 export interface ServiceEndpoints {
   identity?: string;
-  security?: string;
   projectManagement?: string;
 }
 
@@ -59,11 +58,6 @@ export function resolveConfig(source: ImportMetaEnv = import.meta.env): {
     identity: normalizeBaseUrl(
       'VITE_IDENTITY_API_BASE_URL',
       source.VITE_IDENTITY_API_BASE_URL,
-      issues,
-    ),
-    security: normalizeBaseUrl(
-      'VITE_SECURITY_API_BASE_URL',
-      source.VITE_SECURITY_API_BASE_URL,
       issues,
     ),
     projectManagement: normalizeBaseUrl(

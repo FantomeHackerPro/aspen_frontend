@@ -1,6 +1,6 @@
 /**
  * Forme d'erreur unifiée côté frontend, alignée sur les deux formats backend :
- * - Identity / Security : `{ timestamp, status, code, message, path, traceId }`
+ * - Identity : `{ timestamp, status, code, message, path, traceId }`
  * - Project Management   : `{ code, message, correlationId, timestamp, path, details[] }`
  * Le code fonctionnel backend et l'identifiant de traçage sont conservés pour le
  * diagnostic et la corrélation (FE-BE-007) ; aucun de ces éléments n'est affiché
@@ -11,7 +11,7 @@ export class ApiError extends Error {
   readonly code?: string;
   /** Identifiant de corrélation envoyé par le client (header X-Correlation-ID). */
   readonly correlationId?: string;
-  /** Trace technique renvoyée par le backend (Identity/Security) ou correlationId (PM). */
+  /** Trace technique renvoyée par le backend (Identity) ou correlationId (PM). */
   readonly traceId?: string;
   readonly details?: unknown;
   readonly data?: unknown;

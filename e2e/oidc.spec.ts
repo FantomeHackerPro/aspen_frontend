@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 // E2E OIDC contre le realm Keycloak local (docker compose up -d keycloak).
 // Auto-skippé si le realm ne répond pas — la CI n'héberge pas de Keycloak.
 // Identifiants : keycloak/aspen-realm.json (demo / Demo1234!, surchargeables
 // via E2E_KC_USER / E2E_KC_PASS).
+// Le flux « login classique » (grant password) a été retiré (C-15) : seul le
+// parcours OIDC Authorization Code + PKCE est testé.
 
 const KC_USER = process.env.E2E_KC_USER ?? 'demo';
 const KC_PASS = process.env.E2E_KC_PASS ?? 'Demo1234!';
@@ -25,7 +27,8 @@ test.beforeEach(() => {
   test.setTimeout(60_000);
 });
 
-test('login OIDC complet : /app → Keycloak → callback → /app', async ({ page }) => {
+/** Parcours UI complet : /app → /login → Keycloak → callback → /app. */
+const loginViaKeycloak = async (page: Page) => {
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
 
@@ -39,28 +42,14 @@ test('login OIDC complet : /app → Keycloak → callback → /app', async ({ pa
   // Callback OIDC → retour sur l'app authentifiée.
   await page.waitForURL(/localhost:\d+\/app/, { timeout: 30_000 });
   await expect(page).not.toHaveURL(/\/login/);
-});
+};
 
-test('login classique (grant password) : /login → /app', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByLabel(/email/i).fill(KC_USER);
-  await page.getByLabel(/mot de passe/i).fill(KC_PASS);
-  await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-
-  // Direct Access Grants → session en mémoire → espace authentifié.
-  await page.waitForURL(/localhost:\d+\/app/, { timeout: 30_000 });
-  await expect(page).not.toHaveURL(/\/login/);
+test('login OIDC complet : /app → Keycloak → callback → /app', async ({ page }) => {
+  await loginViaKeycloak(page);
 });
 
 test('logout OIDC : session terminée côté Keycloak puis retour /login', async ({ page }) => {
-  // Login programmatique via le parcours UI.
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Se connecter avec Keycloak', exact: true }).click();
-  await page.waitForURL('**/realms/aspen/protocol/openid-connect/auth**');
-  await page.locator('input[name="username"]').fill(KC_USER);
-  await page.locator('input[name="password"]').fill(KC_PASS);
-  await page.locator('#kc-login, button[type="submit"]').first().click();
-  await page.waitForURL(/localhost:\d+\/app/, { timeout: 30_000 });
+  await loginViaKeycloak(page);
 
   // Ouverture du menu profil (avatar MUI, sans <img>) puis déconnexion.
   await page.locator('.action-items button:has(.MuiAvatar-root)').click();

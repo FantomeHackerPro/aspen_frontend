@@ -160,6 +160,14 @@ const sitemap: MenuItem[] = [
         pathName: 'profile',
         icon: 'material-symbols:account-circle-outline',
         active: true,
+        items: [
+          {
+            name: 'Profil professionnel',
+            path: paths.professionalProfile,
+            pathName: 'professional',
+            active: true,
+          },
+        ],
       },
       {
         name: 'Préférences',

@@ -9,6 +9,7 @@ const paths = {
 
   // Espaces métier (PRD §7)
   profile: `${rootPaths.app}/profile`,
+  professionalProfile: `${rootPaths.app}/profile/professional`,
   preferences: `${rootPaths.app}/preferences`,
   organizations: `${rootPaths.app}/organizations`,
   projects: `${rootPaths.app}/projects`,

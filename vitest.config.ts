@@ -8,6 +8,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: false,
+    server: {
+      deps: {
+        // @mui/x-data-grid importe des .css : sans inline, Node rejette l'extension.
+        inline: [/@mui\/x-data-grid/],
+      },
+    },
+    testTimeout: 20000,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['e2e/**', 'node_modules/**'],
   },

@@ -148,7 +148,7 @@ Légende backend : **KC** = Keycloak · **ID** = Identity Service · **SEC** = S
 - **Critères de sortie** : un client par service ou factory commune ; mapping erreurs → messages utilisateur ; tests MSW des codes d'erreur ; AbortController.
 
 ### services (clients API)
-- **Objectif** : clients typés par backend : `identity/`, `security/`, `project-management/`.
+- **Objectif** : clients typés par backend : `identity/`, `project-management/` (Security Service retiré — le frontend ne communique pas avec lui).
 - **Backend** : ID, SEC, PM.
 - **Exigences** : AUR-015 à AUR-017.
 - **Règles critiques** : BP-24, BP-29 (fonctions typées, validation frontière) ; « contrat à confirmer » tant que l'OpenAPI manque (PRD §16).
@@ -191,7 +191,7 @@ app/core ──┬──> theme ──────────────> comp
            └──> authentication ──> guards routes + source du token pour http client
 settings ──> theme (+ identity si persistance serveur)
 dashboard / execution ──> services project-management + components KPI partagés
-administration/access ──> services security + permissions affichage (consommé par layouts/routes)
+administration/access ──> hors périmètre frontend (Security Service non consommé)
 ```
 
 Règle : aucun module métier n'importe un autre module métier directement ; passage par `services/*` et `components communs` (BP-02).
